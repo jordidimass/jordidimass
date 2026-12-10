@@ -15,7 +15,21 @@ const navItems = [
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [markPressed, setMarkPressed] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
+  const markTimer = useRef<number | null>(null);
+
+  function spinMark() {
+    if (document.documentElement.dataset.motion === "off") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setMarkPressed(true);
+    if (markTimer.current) window.clearTimeout(markTimer.current);
+    markTimer.current = window.setTimeout(() => setMarkPressed(false), 300);
+  }
+
+  useEffect(() => () => {
+    if (markTimer.current) window.clearTimeout(markTimer.current);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -64,11 +78,23 @@ export default function Navbar() {
       <div className="max-w-2xl mx-auto px-6 py-2 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center">
-            <Link href="/" className="flex-shrink-0 group" aria-label="Home" title="Home">
-              <SiteMark
-                size={32}
-                className="text-brand-white transition-[transform,color] duration-300 ease-in-out group-hover:rotate-180 group-active:rotate-180 group-hover:text-brand-accent group-active:text-brand-accent"
-              />
+            <Link
+              href="/"
+              className="flex-shrink-0 group"
+              aria-label="Home"
+              title="Home"
+              data-pressed={markPressed ? "true" : undefined}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                spinMark();
+              }}
+              onKeyDown={(event) => {
+                if (event.repeat) return;
+                if (event.key !== "Enter" && event.key !== " ") return;
+                spinMark();
+              }}
+            >
+              <SiteMark size={32} className="jd-home-mark" />
             </Link>
           </div>
           <div className="hidden md:block">

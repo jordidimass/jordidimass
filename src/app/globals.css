@@ -245,6 +245,52 @@ html, body {
   transform-origin: 50% 50%;
 }
 
+.jd-home-mark {
+  color: var(--color-brand-white);
+  transform-box: view-box;
+  transform-origin: center;
+  transition:
+    rotate 300ms var(--ease-in-out),
+    color 300ms var(--ease-in-out),
+    transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .jd-home-mark {
+    rotate: 180deg;
+    color: var(--color-brand-accent);
+  }
+}
+
+.group:active .jd-home-mark,
+.group[data-pressed="true"] .jd-home-mark {
+  rotate: 180deg;
+  color: var(--color-brand-accent);
+}
+
+.group:active .jd-home-mark {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd-home-mark {
+    transition: color 300ms var(--ease-in-out);
+  }
+  .group:hover .jd-home-mark,
+  .group:active .jd-home-mark,
+  .group[data-pressed="true"] .jd-home-mark {
+    rotate: none !important;
+    transform: none !important;
+  }
+}
+
+[data-motion="off"] .group:hover .jd-home-mark,
+[data-motion="off"] .group:active .jd-home-mark,
+[data-motion="off"] .group[data-pressed="true"] .jd-home-mark {
+  rotate: none !important;
+  transform: none !important;
+}
+
 /* The entrance runs in CSS, off the main thread and straight from the
    prerendered HTML. Driving it from Motion meant the tiles rendered at
    opacity 0 and stayed invisible until hydration finished — which, on a slow
@@ -334,6 +380,58 @@ pre:has(code) {
   .jd-pressable:active {
     transform: scale(0.97);
   }
+
+  .photo-nudge {
+    transition: transform 160ms var(--ease-out), color 150ms var(--ease-out);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo-nudge[data-dir="back"]:hover,
+  .photo-nudge[data-dir="prev"]:hover {
+    transform: translateX(-3px);
+  }
+  .photo-nudge[data-dir="next"]:hover {
+    transform: translateX(3px);
+  }
+}
+
+.photo-nudge[data-dir]:active,
+.photo-nudge[data-dir][data-pressed="true"] {
+  transform: scale(0.97);
+}
+
+[data-motion="off"] .photo-nudge:hover,
+[data-motion="off"] .photo-nudge[data-dir]:active,
+[data-motion="off"] .photo-nudge[data-pressed="true"] {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-nudge[data-dir]:active,
+  .photo-nudge[data-pressed="true"] {
+    transform: none !important;
+  }
+}
+
+@keyframes photo-swap-next {
+  from { opacity: 0.35; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes photo-swap-prev {
+  from { opacity: 0.35; transform: translateX(-18px); }
+  to { opacity: 1; transform: none; }
+}
+.photo-swap-next { animation: photo-swap-next 160ms var(--ease-out); }
+.photo-swap-prev { animation: photo-swap-prev 160ms var(--ease-out); }
+
+[data-motion="off"] .photo-swap-next,
+[data-motion="off"] .photo-swap-prev {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-swap-next,
+  .photo-swap-prev { animation: none; }
 }
 
 

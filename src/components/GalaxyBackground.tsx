@@ -9,6 +9,11 @@ import { useTheme } from './ThemeProvider';
 const PARTICLE_COUNT = 10000;
 const MOBILE_PARTICLE_COUNT = 6000;
 const HIT_RADIUS = 1.75;
+const DISK_RADIUS = 1.9;
+const DISK_HEIGHT = 1.25;
+const FIT_PADDING = 1.08;
+const CAMERA_Z = 5;
+const CAMERA_FOV = 40;
 
 function makeGalaxy(count: number): Float32Array {
   const pos = new Float32Array(count * 3);
@@ -494,6 +499,29 @@ function Particles({ isMobile, light }: { isMobile: boolean; light: boolean }) {
   );
 }
 
+function FitCamera() {
+  const { camera, size } = useThree();
+  const width = size.width;
+  const height = size.height;
+
+  useLayoutEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    if (!cam.isPerspectiveCamera || width < 1 || height < 1) return;
+    const aspect = width / height;
+    const halfTan = Math.tan((cam.fov * Math.PI) / 180 / 2);
+    const z = Math.max(
+      CAMERA_Z,
+      (DISK_HEIGHT * FIT_PADDING) / halfTan,
+      (DISK_RADIUS * FIT_PADDING) / (halfTan * aspect),
+    );
+    if (Math.abs(cam.position.z - z) < 0.01) return;
+    cam.position.z = z;
+    cam.updateProjectionMatrix();
+  }, [camera, width, height]);
+
+  return null;
+}
+
 function GalaxyCanvas() {
   const { theme } = useTheme();
   const light = theme === 'light';
@@ -523,7 +551,7 @@ function GalaxyCanvas() {
     >
       <Canvas
         frameloop={hidden ? 'never' : 'demand'}
-        camera={{ position: [0, 0, 5], fov: 40, near: 0.1, far: 100 }}
+        camera={{ position: [0, 0, CAMERA_Z], fov: CAMERA_FOV, near: 0.1, far: 100 }}
         gl={{
           antialias: false,
           alpha: true,
@@ -536,6 +564,7 @@ function GalaxyCanvas() {
         }}
         style={{ position: 'absolute', inset: 0, background: 'transparent', pointerEvents: 'none' }}
       >
+        <FitCamera />
         <fog attach="fog" args={[light ? 0xf3eee7 : 0x111010, 0, 55]} />
         <Particles isMobile={isMobile} light={light} />
       </Canvas>

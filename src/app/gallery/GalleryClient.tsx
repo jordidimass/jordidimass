@@ -178,6 +178,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
 
   const selectedImage = selected === null ? null : images[selected];
   const imageLoaded = selectedImage ? loadedUrls.has(selectedImage.url) : false;
+  const [swap, setSwap] = useState<"next" | "prev" | null>(null);
 
   useEffect(() => setMounted(true), []);
 
@@ -186,8 +187,24 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
   }, []);
 
   const navigate = useCallback((delta: 1 | -1) => {
+    setSwap(delta > 0 ? "next" : "prev");
     setSelected((c) => (c === null ? null : (c + delta + images.length) % images.length));
   }, [images.length]);
+
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onSwipeStart = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    swipe.current = { x: e.clientX, y: e.clientY };
+  };
+  const onSwipeEnd = (e: React.PointerEvent) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+    navigate(dx < 0 ? 1 : -1);
+  };
 
   // Prefetch the image page as soon as a modal opens so the Link is instant
   useEffect(() => {
@@ -199,14 +216,22 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
   // Keyboard navigation
   useEffect(() => {
     if (selected === null) return;
+    const key = images[selected].key;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") setSelected(null);
       if (e.key === "ArrowLeft") navigate(-1);
       if (e.key === "ArrowRight") navigate(1);
+      if (e.key === "Enter" && !e.repeat) {
+        const target = e.target;
+        if (target instanceof Element && target.closest("[data-photo-preview] button, [data-photo-preview] a, input, textarea")) return;
+        e.preventDefault();
+        document.body.style.overflow = "";
+        router.push(`/gallery/${slugFromKey(key)}`);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, navigate]);
+  }, [selected, navigate, images, router]);
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -235,7 +260,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
         type="button"
         onClick={handleDownload}
         disabled={downloading}
-        className="jd-pressable select-none text-brand-muted/60 transition-colors duration-200 hover:text-brand-accent active:text-brand-accent disabled:opacity-40"
+        className="jd-pressable flex h-8 w-8 items-center justify-center text-brand-muted transition-colors duration-150 ease-out hover:text-brand-accent group-hover:text-brand-accent disabled:opacity-40"
         aria-label="download"
       >
         {DownloadIcon}
@@ -244,7 +269,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
       <Link
         href={`/gallery/${slugFromKey(selectedImage.key)}`}
         onClick={() => { document.body.style.overflow = ""; }}
-        className="jd-pressable select-none text-brand-muted/60 transition-colors duration-200 hover:text-brand-accent active:text-brand-accent"
+        className="jd-pressable flex h-8 w-8 items-center justify-center text-brand-muted transition-colors duration-150 ease-out hover:text-brand-accent group-hover:text-brand-accent"
         aria-label="open image page"
       >
         {OpenPageIcon}
@@ -272,7 +297,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
             ].filter(Boolean).join(" ")}
             eager={layout.eagerSet.has(index)}
             priority={layout.prioritySet.has(index)}
-            onSelect={() => setSelected(index)}
+            onSelect={() => { setSwap(null); setSelected(index); }}
           />
         ))}
       </div>
@@ -283,6 +308,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
         {selectedImage && (
         <motion.div
           key="gallery-modal"
+          data-photo-preview
           className="fixed inset-0 z-[90] flex flex-col bg-black/20 backdrop-blur-2xl"
           onClick={() => setSelected(null)}
           initial={{ opacity: 0 }}
@@ -294,7 +320,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="jd-pressable absolute right-6 top-6 z-10 text-xl text-brand-muted transition-colors duration-200 hover:text-brand-accent"
+            className="jd-pressable absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center text-lg leading-none text-brand-text transition-colors duration-150 ease-out hover:text-brand-accent"
             aria-label="close"
           >
             ✕
@@ -304,39 +330,43 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
           <motion.div
             className="flex flex-1 flex-col md:hidden"
             onClick={(e) => e.stopPropagation()}
+            onPointerDown={onSwipeStart}
+            onPointerUp={onSwipeEnd}
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: MODAL_OUT, ease: EASE_OUT } }}
             transition={{ duration: MODAL_IN, ease: EASE_OUT }}
           >
             <div className="flex flex-1 items-center justify-center overflow-hidden px-4 pb-4 pt-14">
-              <Image
-                {...imageSource(selectedImage)}
-                alt={label(selectedImage.key)}
-                width={selectedImage.width ?? FALLBACK_WIDTH}
-                height={selectedImage.height ?? FALLBACK_HEIGHT}
-                quality={86}
-                sizes="100vw"
-                placeholder={selectedImage.blurDataURL ? "blur" : "empty"}
-                blurDataURL={selectedImage.blurDataURL}
-                className="max-h-full w-full rounded-[4px] object-contain"
-                style={{ maxHeight: "calc(100dvh - 160px)" }}
-              />
+              <div key={selectedImage.url} className={swap ? `photo-swap-${swap}` : undefined}>
+                <Image
+                  {...imageSource(selectedImage)}
+                  alt={label(selectedImage.key)}
+                  width={selectedImage.width ?? FALLBACK_WIDTH}
+                  height={selectedImage.height ?? FALLBACK_HEIGHT}
+                  quality={86}
+                  sizes="100vw"
+                  placeholder={selectedImage.blurDataURL ? "blur" : "empty"}
+                  blurDataURL={selectedImage.blurDataURL}
+                  className="max-h-full w-full rounded-[4px] object-contain"
+                  style={{ maxHeight: "calc(100dvh - 160px)" }}
+                />
+              </div>
             </div>
             <div className="flex items-center justify-between px-8 pb-10">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="jd-pressable select-none text-3xl text-brand-muted transition-colors duration-200 active:text-brand-accent"
+                className="jd-pressable flex h-10 w-10 items-center justify-center text-2xl text-brand-text"
                 aria-label="previous"
               >
-                ←
+                <span data-dir="prev" className="photo-nudge leading-none">←</span>
               </button>
-              <div className="flex flex-col items-center gap-2 text-center">
-                <p className="text-sm font-light tracking-widest text-brand-muted lowercase">
+              <div className="group flex flex-col items-center gap-2 text-center">
+                <p className="text-sm font-light tracking-widest text-brand-text lowercase transition-colors duration-150 ease-out group-hover:text-brand-accent">
                   {label(selectedImage.key)}
                 </p>
-                <p className="text-xs text-brand-muted/50">
+                <p className="text-xs tabular-nums text-brand-muted transition-colors duration-150 ease-out group-hover:text-brand-accent">
                   {selected! + 1} / {images.length}
                 </p>
                 <div className="mt-1">{actionButtons}</div>
@@ -344,10 +374,10 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
               <button
                 type="button"
                 onClick={() => navigate(1)}
-                className="jd-pressable select-none text-3xl text-brand-muted transition-colors duration-200 active:text-brand-accent"
+                className="jd-pressable flex h-10 w-10 items-center justify-center text-2xl text-brand-text"
                 aria-label="next"
               >
-                →
+                <span data-dir="next" className="photo-nudge leading-none">→</span>
               </button>
             </div>
           </motion.div>
@@ -357,10 +387,10 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); navigate(-1); }}
-              className="jd-pressable absolute left-8 z-10 select-none text-3xl text-brand-muted transition-colors duration-200 hover:text-brand-accent"
+              className="jd-pressable absolute bottom-0 left-3 top-0 z-10 my-auto flex h-10 w-10 items-center justify-center text-2xl text-brand-text"
               aria-label="previous"
             >
-              ←
+              <span data-dir="prev" className="photo-nudge leading-none">←</span>
             </button>
 
             <motion.div
@@ -372,30 +402,31 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
               exit={{ opacity: 0, scale: 0.98, transition: { duration: MODAL_OUT, ease: EASE_OUT } }}
               transition={{ duration: MODAL_IN, ease: EASE_OUT }}
             >
-              <Image
-                key={selectedImage.url}
-                {...imageSource(selectedImage)}
-                alt={label(selectedImage.key)}
-                width={selectedImage.width ?? FALLBACK_WIDTH}
-                height={selectedImage.height ?? FALLBACK_HEIGHT}
-                quality={88}
-                sizes="80vw"
-                priority
-                placeholder={selectedImage.blurDataURL ? "blur" : "empty"}
-                blurDataURL={selectedImage.blurDataURL}
-                onLoad={() => markLoaded(selectedImage.url)}
-                className={`max-w-full rounded-[4px] object-contain transition-opacity duration-200 ${imageLoaded ? "opacity-100" : "opacity-0"}`}
-                style={{ maxHeight: "calc(100vh - 72px)" }}
-              />
-              {!imageLoaded && (
+              <div key={selectedImage.url} className={swap ? `photo-swap-${swap}` : undefined}>
+                <Image
+                  {...imageSource(selectedImage)}
+                  alt={label(selectedImage.key)}
+                  width={selectedImage.width ?? FALLBACK_WIDTH}
+                  height={selectedImage.height ?? FALLBACK_HEIGHT}
+                  quality={88}
+                  sizes="80vw"
+                  priority
+                  placeholder={selectedImage.blurDataURL ? "blur" : "empty"}
+                  blurDataURL={selectedImage.blurDataURL}
+                  onLoad={() => markLoaded(selectedImage.url)}
+                  className="max-w-full rounded-[4px] object-contain"
+                  style={{ maxHeight: "calc(100vh - 72px)" }}
+                />
+              </div>
+              {!imageLoaded && !selectedImage.blurDataURL && (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-muted/30 border-t-brand-muted" />
                 </div>
               )}
-              <div className="mt-3 flex items-center gap-4">
-                <p className="text-center text-sm font-light tracking-widest text-brand-muted lowercase">
+              <div className="group mt-3 flex items-center gap-4">
+                <p className="text-center text-sm font-light tracking-widest text-brand-text lowercase transition-colors duration-150 ease-out group-hover:text-brand-accent">
                   {label(selectedImage.key)}
-                  <span className="ml-4 text-brand-muted/50">
+                  <span className="ml-4 tabular-nums text-brand-muted transition-colors duration-150 ease-out group-hover:text-brand-accent">
                     {selected! + 1} / {images.length}
                   </span>
                 </p>
@@ -406,10 +437,10 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); navigate(1); }}
-              className="jd-pressable absolute right-8 z-10 select-none text-3xl text-brand-muted transition-colors duration-200 hover:text-brand-accent"
+              className="jd-pressable absolute bottom-0 right-3 top-0 z-10 my-auto flex h-10 w-10 items-center justify-center text-2xl text-brand-text"
               aria-label="next"
             >
-              →
+              <span data-dir="next" className="photo-nudge leading-none">→</span>
             </button>
           </div>
         </motion.div>
