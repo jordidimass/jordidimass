@@ -20,7 +20,7 @@ export default async function BlogPage() {
   const posts = await getAllPosts();
 
   return (
-    <div className="min-h-screen bg-brand-bg pt-24 pb-8 px-8">
+    <div className="min-h-[calc(100dvh-4rem)] bg-brand-bg pt-24 pb-8 px-8">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-4xl font-light tracking-widest mb-12 text-right text-brand-accent font-serif">
           blog

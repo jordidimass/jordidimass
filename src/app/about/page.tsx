@@ -21,7 +21,7 @@ export default function AboutPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-brand-bg text-brand-accent pt-24 pb-24 px-8">
+    <div className="min-h-[calc(100dvh-4rem)] bg-brand-bg text-brand-accent pt-24 pb-24 px-8">
       <div className="max-w-4xl mx-auto space-y-16">
         {/* intro section */}
         <section className="space-y-6">

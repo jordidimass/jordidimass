@@ -7,56 +7,7 @@ import { useRouter } from "next/navigation";
 import { slugFromKey, FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
 import { pictureSources } from "@/lib/galleryLoader";
 
-const PREVIEW_WASH = 0.5;
 const PREVIEW_OUT_MS = 150;
-
-const pictureColors = new Map<string, string>();
-
-function usePictureColor(src: string | undefined): string | null {
-  const [color, setColor] = useState<string | null>(src ? pictureColors.get(src) ?? null : null);
-
-  useEffect(() => {
-    if (!src) return;
-    const cached = pictureColors.get(src);
-    if (cached) {
-      setColor(cached);
-      return;
-    }
-    let cancelled = false;
-    const img = document.createElement("img");
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      const size = 12;
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx || cancelled) return;
-      ctx.drawImage(img, 0, 0, size, size);
-      const { data } = ctx.getImageData(0, 0, size, size);
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let n = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] < 16) continue;
-        r += data[i];
-        g += data[i + 1];
-        b += data[i + 2];
-        n++;
-      }
-      if (!n || cancelled) return;
-      const next = `rgb(${Math.round(r / n)} ${Math.round(g / n)} ${Math.round(b / n)})`;
-      pictureColors.set(src, next);
-      setColor(next);
-    };
-    img.src = src;
-    return () => {
-      cancelled = true;
-    };
-  }, [src]);
-
-  return src ? color : null;
-}
 
 function label(key: string): string {
   return key.replace(/\.[^.]+$/, "");
@@ -157,8 +108,7 @@ function PreviewImage({
       style={{
         ...style,
         backgroundImage: image.blurDataURL ? `url("${image.blurDataURL}")` : undefined,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
+        backgroundSize: "100% 100%",
       }}
     />
   );
@@ -182,7 +132,6 @@ export default function GalleryClient({
   useGalleryReveal(gridRef, images.length);
 
   const selectedImage = selected === null ? null : images[selected];
-  const pictureColor = usePictureColor(selectedImage?.blurDataURL);
   const imageLoaded = selectedImage ? loadedUrls.has(selectedImage.url) : false;
   const [swap, setSwap] = useState<"next" | "prev" | null>(null);
 
@@ -319,15 +268,21 @@ export default function GalleryClient({
         <div
           data-photo-preview
           data-closing={closing ? "true" : undefined}
-          className="jd-preview fixed inset-0 z-[90] flex flex-col backdrop-blur-2xl transition-[background-color] duration-200 ease-out"
-          style={{
-            backgroundColor: pictureColor
-              ? `rgb(from ${pictureColor} r g b / ${PREVIEW_WASH})`
-              : "rgb(0 0 0 / 0.4)",
-          }}
+          className="jd-preview fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black/60 backdrop-blur-2xl"
           onClick={requestClose}
         >
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/40" />
+          {selectedImage.blurDataURL && (
+            <div
+              key={selectedImage.url}
+              aria-hidden
+              className="jd-preview-backdrop pointer-events-none absolute -inset-[15%] bg-cover bg-center"
+              style={{
+                backgroundImage: `url("${selectedImage.blurDataURL}")`,
+                filter: "blur(64px) saturate(1.15)",
+              }}
+            />
+          )}
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/55" />
           <button
             type="button"
             onClick={requestClose}
@@ -344,11 +299,11 @@ export default function GalleryClient({
             onPointerUp={onSwipeEnd}
           >
             <div className="flex flex-1 items-center justify-center overflow-hidden px-4 pb-4 pt-14">
-              <div key={selectedImage.url} className={swap ? `photo-swap-${swap}` : undefined}>
+              <div key={selectedImage.url} className={`flex max-h-full max-w-full justify-center ${swap ? `photo-swap-${swap}` : ""}`}>
                 <PreviewImage
                   image={selectedImage}
                   sizes="100vw"
-                  className="max-h-full w-full rounded-[4px] object-contain"
+                  className="h-auto w-auto max-h-full max-w-full rounded-[4px] object-contain"
                   style={{ maxHeight: "calc(100dvh - 160px)" }}
                 />
               </div>
@@ -397,12 +352,12 @@ export default function GalleryClient({
               style={{ width: "calc(100vw - 120px)", maxHeight: "100vh", padding: "20px 0" }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div key={selectedImage.url} className={swap ? `photo-swap-${swap}` : undefined}>
+              <div key={selectedImage.url} className={`flex w-full justify-center ${swap ? `photo-swap-${swap}` : ""}`}>
                 <PreviewImage
                   image={selectedImage}
                   sizes="80vw"
                   onLoad={() => markLoaded(selectedImage.url)}
-                  className="max-w-full rounded-[4px] object-contain"
+                  className="h-auto w-auto max-w-full rounded-[4px] object-contain"
                   style={{ maxHeight: "calc(100vh - 72px)" }}
                 />
               </div>

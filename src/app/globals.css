@@ -455,6 +455,7 @@ pre:has(code) {
 }
 .jd-preview { animation: jd-preview-in 220ms var(--ease-out); }
 .jd-preview-pop { animation: jd-preview-pop 220ms var(--ease-out); }
+.jd-preview-backdrop { animation: jd-preview-in 240ms var(--ease-out); }
 .jd-preview[data-closing="true"] { animation: jd-preview-out 150ms var(--ease-out) forwards; }
 .jd-preview[data-closing="true"] .jd-preview-pop { animation: jd-preview-pop-out 150ms var(--ease-out) forwards; }
 
