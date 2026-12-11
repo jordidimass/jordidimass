@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import "@/lib/motionRuntime";
 import { motion } from 'motion/react';
 import Particles from '@/components/ui/particles';
 import { LinkCard } from '@/components/link-card';

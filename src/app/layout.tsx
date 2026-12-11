@@ -16,6 +16,8 @@ const cormorant = Cormorant({
   weight: ['300', '400', '500', '700'],
   subsets: ['latin'],
   variable: '--font-cormorant',
+  preload: false,
+  display: 'swap',
 });
 
 const SITE_URL = "https://www.jordidimass.com";
@@ -60,7 +62,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <script dangerouslySetInnerHTML={{ __html: `try{var s=localStorage.getItem('jd-motion');var on=s===null?!window.matchMedia('(prefers-reduced-motion: reduce)').matches:s!=='false';document.documentElement.setAttribute('data-motion',on?'on':'off');var t=localStorage.getItem('jd-theme');var light=t==='light'||(t!=='dark'&&window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.setAttribute('data-theme',light?'light':'dark');document.documentElement.style.colorScheme=light?'light':'dark'}catch(e){}` }} />
+        <style dangerouslySetInnerHTML={{ __html: `*{scrollbar-width:thin;scrollbar-color:var(--color-brand-accent) transparent}*::-webkit-scrollbar{width:10px;height:10px}*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}*::-webkit-scrollbar-thumb{background-color:var(--color-brand-accent);border:3px solid transparent;border-radius:999px;background-clip:padding-box}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var mq=window.matchMedia;var s=localStorage.getItem('jd-motion');var on=s===null?!mq.call(window,'(prefers-reduced-motion: reduce)').matches:s!=='false';document.documentElement.setAttribute('data-motion',on?'on':'off');window.matchMedia=function(q){if(typeof q==='string'&&q.indexOf('prefers-reduced-motion')!==-1&&document.documentElement.getAttribute('data-motion')!=='off'){return{matches:false,media:q,onchange:null,addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false}};}return mq.apply(window,arguments)};var t=localStorage.getItem('jd-theme');var light=t==='light'||(t!=='dark'&&mq.call(window,'(prefers-color-scheme: light)').matches);document.documentElement.setAttribute('data-theme',light?'light':'dark');document.documentElement.style.colorScheme=light?'light':'dark'}catch(e){}` }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

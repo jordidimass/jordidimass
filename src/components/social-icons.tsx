@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/motionRuntime";
 import { motion } from 'motion/react';
 import { useMotionContext } from '@/components/MotionProvider';
 import XIcon from '@mui/icons-material/X';

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Minus, Maximize2, Play, Pause, SkipBack, SkipForward, Terminal, Music } from "lucide-react";
 import { useRouter } from "next/navigation";
+import "@/lib/motionRuntime";
 import { motion, AnimatePresence } from "motion/react";
 import MatrixToolbar from "./MatrixToolbar";
 import { useMotionContext } from "@/components/MotionProvider";

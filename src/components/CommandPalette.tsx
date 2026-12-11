@@ -191,7 +191,7 @@ const CMDK_STYLES = `
     overflow-y: auto;
     padding: 8px;
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-brand-muted) 40%, transparent) transparent;
+    scrollbar-color: var(--color-brand-accent) transparent;
   }
   .jd-cmdk-panel [cmdk-list]::-webkit-scrollbar {
     width: 4px;
@@ -200,7 +200,7 @@ const CMDK_STYLES = `
     background: transparent;
   }
   .jd-cmdk-panel [cmdk-list]::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--color-brand-muted) 40%, transparent);
+    background: var(--color-brand-accent);
     border-radius: 2px;
   }
   .jd-cmdk-panel [cmdk-group-heading] {

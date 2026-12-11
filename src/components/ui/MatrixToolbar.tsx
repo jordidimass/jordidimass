@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/motionRuntime";
 import { motion } from "motion/react";
 import Link from "next/link";
 

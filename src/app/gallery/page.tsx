@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { preconnect } from "react-dom";
 import GalleryClient from "./GalleryClient";
+import GalleryGrid from "./GalleryGrid";
 import { getGalleryImages } from "@/lib/gallery";
 import { ogCardUrl, OG_WIDTH, OG_HEIGHT, GALLERY_WORKER_URL } from "@/lib/galleryLoader";
 
@@ -43,7 +44,9 @@ export default async function GalleryPage() {
     <div className="min-h-screen bg-brand-bg text-brand-text py-8 px-8">
       <div className="mx-auto max-w-8xl space-y-16">
         {images.length > 0 ? (
-          <GalleryClient images={images} />
+          <GalleryClient images={images}>
+            <GalleryGrid images={images} />
+          </GalleryClient>
         ) : (
           <p className="font-light tracking-widest text-brand-muted">no images yet</p>
         )}

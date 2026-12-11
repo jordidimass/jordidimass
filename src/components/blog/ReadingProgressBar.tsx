@@ -1,5 +1,6 @@
 'use client';
 
+import "@/lib/motionRuntime";
 import { motion, useScroll, useSpring } from 'motion/react';
 import { useMotionContext } from '@/components/MotionProvider';
 

@@ -1,8 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { GalleryImage } from "@/lib/gallery";
-import PhotoStage from "./[slug]/PhotoStage";
+
+const PhotoStage = dynamic(() => import("./[slug]/PhotoStage"));
 
 function isPhotoPath(pathname: string) {
   const parts = pathname.split("/").filter(Boolean);
@@ -19,7 +21,7 @@ export default function GalleryFrame({
   const pathname = usePathname() ?? "";
   return (
     <>
-      {isPhotoPath(pathname) && <PhotoStage images={images} />}
+      {isPhotoPath(pathname) ? <PhotoStage images={images} /> : null}
       {children}
     </>
   );

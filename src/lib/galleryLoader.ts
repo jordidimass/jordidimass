@@ -11,6 +11,28 @@ function snapWidth(requested: number): number {
   return GALLERY_WIDTHS[GALLERY_WIDTHS.length - 1];
 }
 
+const SRCSET_WIDTHS = [256, 384, 640, 828, 1280, 1920, 2560, 3200] as const;
+
+export function variantUrl(key: string, width: number, version?: string, cap?: number): string {
+  const snapped = snapWidth(cap ? Math.min(width, cap) : width);
+  const suffix = version ? `?v=${version}` : "";
+  return `${GALLERY_WORKER_URL}/v/${snapped}/${encodeURIComponent(key)}${suffix}`;
+}
+
+export function pictureSources(
+  img: { key: string; url: string; widths?: number[]; version?: string },
+  cap?: number,
+) {
+  if (!GALLERY_WORKER_URL || (img.widths?.length ?? 0) === 0) {
+    return { src: img.url, srcSet: undefined as string | undefined };
+  }
+  const srcSet = SRCSET_WIDTHS.map(
+    (width) => `${variantUrl(img.key, width, img.version, cap)} ${width}w`,
+  ).join(", ");
+  const src = variantUrl(img.key, cap ? Math.min(640, cap) : 1280, img.version, cap);
+  return { src, srcSet };
+}
+
 /**
  * Resolves an R2 key to a derived-variant URL on the gallery worker.
  *
@@ -20,9 +42,11 @@ function snapWidth(requested: number): number {
  */
 export function galleryLoader({ src, width }: ImageLoaderProps): string {
   if (!GALLERY_WORKER_URL) return src;
-  const [key, version] = src.split("\u0000");
+  const [key, version, capRaw] = src.split("\u0000");
+  const cap = capRaw ? Number(capRaw) : 0;
+  const snapped = snapWidth(cap ? Math.min(width, cap) : width);
   const suffix = version ? `?v=${version}` : "";
-  return `${GALLERY_WORKER_URL}/v/${snapWidth(width)}/${encodeURIComponent(key)}${suffix}`;
+  return `${GALLERY_WORKER_URL}/v/${snapped}/${encodeURIComponent(key)}${suffix}`;
 }
 
 export function originalUrl(key: string): string {
@@ -36,20 +60,23 @@ export function originalUrl(key: string): string {
  * has published a manifest, `widths` is absent and we serve the original the
  * old way rather than requesting variants that would 404.
  */
-export function imageSource(img: {
-  key: string;
-  url: string;
-  widths?: number[];
-  version?: string;
-}) {
+export function imageSource(
+  img: {
+    key: string;
+    url: string;
+    widths?: number[];
+    version?: string;
+  },
+  maxWidth?: number,
+) {
   if ((img.widths?.length ?? 0) === 0) {
     return { src: img.url, unoptimized: true } as const;
   }
-  // The version rides along in `src` (Next only passes src/width/quality to a
-  // loader) and is split back out there.
+  const parts = [img.key, img.version ?? ""];
+  if (maxWidth) parts.push(String(maxWidth));
   return {
     loader: galleryLoader,
-    src: img.version ? `${img.key}\u0000${img.version}` : img.key,
+    src: parts.join("\u0000"),
   } as const;
 }
 

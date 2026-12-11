@@ -1,21 +1,62 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence, useInView } from "motion/react";
-import { slugFromKey, columnStarts, aboveFoldIndices, FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
-import { imageSource } from "@/lib/galleryLoader";
-import { EASE_OUT } from "@/lib/motion";
+import { slugFromKey, FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
+import { pictureSources } from "@/lib/galleryLoader";
 
-const STAGGERED_TILES = 9;
-const STAGGER_STEP = 0.05;
-// Modals sit in the 200-500ms band; the exit is quicker because dismissing is
-// the system responding, not the user deciding.
-const MODAL_IN = 0.22;
-const MODAL_OUT = 0.15;
+const PREVIEW_WASH = 0.5;
+const PREVIEW_OUT_MS = 150;
+
+const pictureColors = new Map<string, string>();
+
+function usePictureColor(src: string | undefined): string | null {
+  const [color, setColor] = useState<string | null>(src ? pictureColors.get(src) ?? null : null);
+
+  useEffect(() => {
+    if (!src) return;
+    const cached = pictureColors.get(src);
+    if (cached) {
+      setColor(cached);
+      return;
+    }
+    let cancelled = false;
+    const img = document.createElement("img");
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      const size = 12;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx || cancelled) return;
+      ctx.drawImage(img, 0, 0, size, size);
+      const { data } = ctx.getImageData(0, 0, size, size);
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 16) continue;
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+        n++;
+      }
+      if (!n || cancelled) return;
+      const next = `rgb(${Math.round(r / n)} ${Math.round(g / n)} ${Math.round(b / n)})`;
+      pictureColors.set(src, next);
+      setColor(next);
+    };
+    img.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  return src ? color : null;
+}
 
 function label(key: string): string {
   return key.replace(/\.[^.]+$/, "");
@@ -43,6 +84,10 @@ const OpenPageIcon = (
     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
   </svg>
 );
+
+function motionOff() {
+  return document.documentElement.dataset.motion === "off";
+}
 
 /**
  * Fades below-fold tiles in as they scroll into view.
@@ -83,104 +128,68 @@ function useGalleryReveal(gridRef: React.RefObject<HTMLDivElement | null>, count
   }, [gridRef, count]);
 }
 
-function GalleryTile({
-  img,
-  index,
-  rows,
-  breakClass,
-  eager,
-  priority,
-  onSelect,
+function PreviewImage({
+  image,
+  sizes,
+  className,
+  style,
+  onLoad,
 }: {
-  img: GalleryImage;
-  index: number;
-  rows: { one: number; two: number; three: number };
-  breakClass: string;
-  eager: boolean;
-  priority: boolean;
-  onSelect: () => void;
+  image: GalleryImage;
+  sizes: string;
+  className: string;
+  style?: React.CSSProperties;
+  onLoad?: () => void;
 }) {
-
+  const source = pictureSources(image);
   return (
-    <div
-      data-gallery-tile={index}
-      className={`jd-tile group relative break-inside-avoid ${breakClass}`}
+    <img
+      alt={label(image.key)}
+      src={source.src}
+      srcSet={source.srcSet}
+      sizes={sizes}
+      width={image.width ?? FALLBACK_WIDTH}
+      height={image.height ?? FALLBACK_HEIGHT}
+      fetchPriority="high"
+      decoding="async"
+      onLoad={onLoad}
+      className={className}
       style={{
-        "--jd-row": rows.one,
-        "--jd-row-2": rows.two,
-        "--jd-row-3": rows.three,
-      } as React.CSSProperties}
-    >
-      <div aria-hidden="true" className="jd-skeleton" />
-      <div className="jd-tile-content">
-      <button
-        type="button"
-        onClick={onSelect}
-        className="relative block w-full cursor-pointer overflow-hidden rounded-sm text-left"
-      >
-        <Image
-          {...imageSource(img)}
-          alt={label(img.key)}
-          width={img.width ?? FALLBACK_WIDTH}
-          height={img.height ?? FALLBACK_HEIGHT}
-          quality={82}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          priority={priority}
-          loading={eager ? "eager" : "lazy"}
-          placeholder={img.blurDataURL ? "blur" : "empty"}
-          blurDataURL={img.blurDataURL}
-          className="h-auto w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-        />
-        <div className="absolute inset-0 flex items-end bg-black/0 transition-colors duration-200 group-hover:bg-black/40">
-          <p className="w-full truncate px-3 py-2 text-xs font-light tracking-widest text-[#E8E0D8] lowercase opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-            {label(img.key)}
-          </p>
-        </div>
-      </button>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-sm opacity-0 shadow-[0_10px_28px_rgba(0,0,0,0.35),0_0_0_1px_rgba(245,245,245,0.08)] transition-opacity duration-200 group-hover:opacity-100"
-      />
-      </div>
-    </div>
+        ...style,
+        backgroundImage: image.blurDataURL ? `url("${image.blurDataURL}")` : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+    />
   );
 }
 
-export default function GalleryClient({ images }: { images: GalleryImage[] }) {
+export default function GalleryClient({
+  images,
+  children,
+}: {
+  images: GalleryImage[];
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const [selected, setSelected] = useState<number | null>(null);
+  const [closing, setClosing] = useState(false);
   const [loadedUrls, setLoadedUrls] = useState<Set<string>>(new Set());
   const [downloading, setDownloading] = useState(false);
   const [mounted, setMounted] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | null>(null);
   useGalleryReveal(gridRef, images.length);
 
-  // Deterministic packing, computed on the server: forcing the column breaks is
-  // what lets `eager` reach the top of every column instead of only column one.
-  const layout = useMemo(() => {
-    const s2 = columnStarts(images, 2);
-    const s3 = columnStarts(images, 3);
-    const rowIn = (starts: number[], i: number) => {
-      let start = 0;
-      for (const s of starts) if (i >= s) start = s;
-      return i - start;
-    };
-    return {
-      two: new Set(s2.slice(1)),
-      three: new Set(s3.slice(1)),
-      eagerSet: aboveFoldIndices(images, 2),
-      // Must stay a subset of eagerSet: Next throws if an image carries both
-      // `priority` and loading="lazy".
-      prioritySet: aboveFoldIndices(images, 1),
-      rows: images.map((_, i) => ({ one: i, two: rowIn(s2, i), three: rowIn(s3, i) })),
-    };
-  }, [images]);
-
   const selectedImage = selected === null ? null : images[selected];
+  const pictureColor = usePictureColor(selectedImage?.blurDataURL);
   const imageLoaded = selectedImage ? loadedUrls.has(selectedImage.url) : false;
   const [swap, setSwap] = useState<"next" | "prev" | null>(null);
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+  }, []);
 
   const markLoaded = useCallback((url: string) => {
     setLoadedUrls((prev) => new Set(prev).add(url));
@@ -190,6 +199,20 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
     setSwap(delta > 0 ? "next" : "prev");
     setSelected((c) => (c === null ? null : (c + delta + images.length) % images.length));
   }, [images.length]);
+
+  const requestClose = useCallback(() => {
+    if (motionOff()) {
+      setSelected(null);
+      setClosing(false);
+      return;
+    }
+    setClosing(true);
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      setSelected(null);
+      setClosing(false);
+    }, PREVIEW_OUT_MS);
+  }, []);
 
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const onSwipeStart = (e: React.PointerEvent) => {
@@ -218,7 +241,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
     if (selected === null) return;
     const key = images[selected].key;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setSelected(null);
+      if (e.key === "Escape") requestClose();
       if (e.key === "ArrowLeft") navigate(-1);
       if (e.key === "ArrowRight") navigate(1);
       if (e.key === "Enter" && !e.repeat) {
@@ -231,7 +254,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, navigate, images, router]);
+  }, [selected, navigate, images, router, requestClose]);
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -253,7 +276,6 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
     }
   }
 
-  // ── Icons shared between mobile / desktop ─────────────────────────────────────
   const actionButtons = selectedImage && (
     <div className="flex items-center gap-4">
       <button
@@ -265,7 +287,6 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
       >
         {DownloadIcon}
       </button>
-      {/* Link (not button) — enables hover prefetch + proper soft navigation */}
       <Link
         href={`/gallery/${slugFromKey(selectedImage.key)}`}
         onClick={() => { document.body.style.overflow = ""; }}
@@ -279,75 +300,54 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
 
   return (
     <>
-      {/* ── Masonry grid ────────────────────────────────────────────────────── */}
       <div
         ref={gridRef}
-        data-gallery-grid
-        className="columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3"
+        onClick={(event) => {
+          const tile = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-index]");
+          if (!tile) return;
+          const index = Number(tile.dataset.galleryIndex);
+          if (Number.isNaN(index)) return;
+          setSwap(null);
+          setClosing(false);
+          setSelected(index);
+        }}
       >
-        {images.map((img, index) => (
-          <GalleryTile
-            key={img.key}
-            img={img}
-            index={index}
-            rows={layout.rows[index]}
-            breakClass={[
-              layout.two.has(index) ? "sm:max-lg:break-before-column" : "",
-              layout.three.has(index) ? "lg:break-before-column" : "",
-            ].filter(Boolean).join(" ")}
-            eager={layout.eagerSet.has(index)}
-            priority={layout.prioritySet.has(index)}
-            onSelect={() => { setSwap(null); setSelected(index); }}
-          />
-        ))}
+        {children}
       </div>
 
-      {/* ── Modal ───────────────────────────────────────────────────────────── */}
-      {mounted && createPortal(
-        <AnimatePresence>
-        {selectedImage && (
-        <motion.div
-          key="gallery-modal"
+      {mounted && selectedImage && createPortal(
+        <div
           data-photo-preview
-          className="fixed inset-0 z-[90] flex flex-col bg-black/20 backdrop-blur-2xl"
-          onClick={() => setSelected(null)}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: MODAL_OUT, ease: EASE_OUT } }}
-          transition={{ duration: MODAL_IN, ease: EASE_OUT }}
+          data-closing={closing ? "true" : undefined}
+          className="jd-preview fixed inset-0 z-[90] flex flex-col backdrop-blur-2xl transition-[background-color] duration-200 ease-out"
+          style={{
+            backgroundColor: pictureColor
+              ? `rgb(from ${pictureColor} r g b / ${PREVIEW_WASH})`
+              : "rgb(0 0 0 / 0.4)",
+          }}
+          onClick={requestClose}
         >
-          {/* Close */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/40" />
           <button
             type="button"
-            onClick={() => setSelected(null)}
+            onClick={requestClose}
             className="jd-pressable absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center text-lg leading-none text-brand-text transition-colors duration-150 ease-out hover:text-brand-accent"
             aria-label="close"
           >
             ✕
           </button>
 
-          {/* ── Mobile ── */}
-          <motion.div
-            className="flex flex-1 flex-col md:hidden"
+          <div
+            className="jd-preview-pop relative z-[1] flex flex-1 flex-col md:hidden"
             onClick={(e) => e.stopPropagation()}
             onPointerDown={onSwipeStart}
             onPointerUp={onSwipeEnd}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98, transition: { duration: MODAL_OUT, ease: EASE_OUT } }}
-            transition={{ duration: MODAL_IN, ease: EASE_OUT }}
           >
             <div className="flex flex-1 items-center justify-center overflow-hidden px-4 pb-4 pt-14">
               <div key={selectedImage.url} className={swap ? `photo-swap-${swap}` : undefined}>
-                <Image
-                  {...imageSource(selectedImage)}
-                  alt={label(selectedImage.key)}
-                  width={selectedImage.width ?? FALLBACK_WIDTH}
-                  height={selectedImage.height ?? FALLBACK_HEIGHT}
-                  quality={86}
+                <PreviewImage
+                  image={selectedImage}
                   sizes="100vw"
-                  placeholder={selectedImage.blurDataURL ? "blur" : "empty"}
-                  blurDataURL={selectedImage.blurDataURL}
                   className="max-h-full w-full rounded-[4px] object-contain"
                   style={{ maxHeight: "calc(100dvh - 160px)" }}
                 />
@@ -380,10 +380,9 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
                 <span data-dir="next" className="photo-nudge leading-none">→</span>
               </button>
             </div>
-          </motion.div>
+          </div>
 
-          {/* ── Desktop ── */}
-          <div className="hidden flex-1 items-center justify-center md:flex">
+          <div className="relative z-[1] hidden flex-1 items-center justify-center md:flex">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); navigate(-1); }}
@@ -393,26 +392,15 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
               <span data-dir="prev" className="photo-nudge leading-none">←</span>
             </button>
 
-            <motion.div
-              className="relative flex flex-col items-center"
+            <div
+              className="jd-preview-pop relative flex flex-col items-center"
               style={{ width: "calc(100vw - 120px)", maxHeight: "100vh", padding: "20px 0" }}
               onClick={(e) => e.stopPropagation()}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.98, transition: { duration: MODAL_OUT, ease: EASE_OUT } }}
-              transition={{ duration: MODAL_IN, ease: EASE_OUT }}
             >
               <div key={selectedImage.url} className={swap ? `photo-swap-${swap}` : undefined}>
-                <Image
-                  {...imageSource(selectedImage)}
-                  alt={label(selectedImage.key)}
-                  width={selectedImage.width ?? FALLBACK_WIDTH}
-                  height={selectedImage.height ?? FALLBACK_HEIGHT}
-                  quality={88}
+                <PreviewImage
+                  image={selectedImage}
                   sizes="80vw"
-                  priority
-                  placeholder={selectedImage.blurDataURL ? "blur" : "empty"}
-                  blurDataURL={selectedImage.blurDataURL}
                   onLoad={() => markLoaded(selectedImage.url)}
                   className="max-w-full rounded-[4px] object-contain"
                   style={{ maxHeight: "calc(100vh - 72px)" }}
@@ -432,7 +420,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
                 </p>
                 {actionButtons}
               </div>
-            </motion.div>
+            </div>
 
             <button
               type="button"
@@ -443,9 +431,7 @@ export default function GalleryClient({ images }: { images: GalleryImage[] }) {
               <span data-dir="next" className="photo-nudge leading-none">→</span>
             </button>
           </div>
-        </motion.div>
-        )}
-        </AnimatePresence>,
+        </div>,
         document.body
       )}
     </>

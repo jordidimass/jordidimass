@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import { MotionConfig, MotionGlobalConfig } from 'motion/react';
 
 interface MotionContextValue {
   motionEnabled: boolean;
@@ -23,8 +22,10 @@ function readMotionEnabled(): boolean {
   return document.documentElement.getAttribute('data-motion') !== 'off';
 }
 
-if (typeof window !== 'undefined') {
-  MotionGlobalConfig.skipAnimations = document.documentElement.getAttribute('data-motion') === 'off';
+function applySkip(skipped: boolean) {
+  void import('@/lib/motionRuntime').then(({ setMotionSkipped }) => {
+    setMotionSkipped(skipped);
+  });
 }
 
 export default function MotionProvider({ children }: { children: React.ReactNode }) {
@@ -33,7 +34,6 @@ export default function MotionProvider({ children }: { children: React.ReactNode
 
   useEffect(() => {
     document.documentElement.setAttribute('data-motion', motionEnabled ? 'on' : 'off');
-    MotionGlobalConfig.skipAnimations = !motionEnabled;
   }, [motionEnabled]);
 
   const toggleMotion = () => {
@@ -41,19 +41,14 @@ export default function MotionProvider({ children }: { children: React.ReactNode
       const next = !prev;
       localStorage.setItem('jd-motion', String(next));
       document.documentElement.setAttribute('data-motion', next ? 'on' : 'off');
-      MotionGlobalConfig.skipAnimations = !next;
+      applySkip(!next);
       return next;
     });
   };
 
   return (
     <MotionContext.Provider value={{ motionEnabled, toggleMotion }}>
-      <MotionConfig
-        reducedMotion={motionEnabled ? 'never' : 'always'}
-        transition={motionEnabled ? undefined : { duration: 0 }}
-      >
-        {children}
-      </MotionConfig>
+      {children}
     </MotionContext.Provider>
   );
 }

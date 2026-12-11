@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/motionRuntime";
 import type { Variants } from "motion/react";
 import { motion, useAnimation } from "motion/react";
 import type { HTMLAttributes, MouseEvent } from "react";

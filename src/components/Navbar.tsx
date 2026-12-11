@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { motion } from 'motion/react';
 import SiteMark from '@/components/ui/SiteMark';
 
 const navItems = [
