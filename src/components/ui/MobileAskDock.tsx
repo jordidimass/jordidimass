@@ -45,6 +45,8 @@ export type MobileAskDockProps = {
   motionEnabled: boolean;
   onSend: (text: string) => void;
   onCommand: (cmd: string) => void;
+  onStop?: () => void;
+  onRetry?: () => void;
   onApprove?: (id: string, approved: boolean) => void;
   lead?: React.ReactNode;
   hideTrigger?: boolean;
@@ -52,7 +54,7 @@ export type MobileAskDockProps = {
 
 export default function MobileAskDock({
   open, onOpen, onClose,
-  messages, status, motionEnabled, onSend, onCommand, onApprove, lead, hideTrigger = false,
+  messages, status, motionEnabled, onSend, onCommand, onApprove, onStop, onRetry, lead, hideTrigger = false,
 }: MobileAskDockProps) {
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +62,7 @@ export default function MobileAskDock({
   const viewport = useVisualViewport(open);
   useScrollLock(open);
 
+  const busy = status === "submitted" || status === "streaming";
   const slashOpen = open && input.startsWith("/");
   const slashQuery = slashOpen ? input.slice(1).trim().toLowerCase() : "";
   const slashMatches = slashOpen
@@ -125,7 +128,7 @@ export default function MobileAskDock({
 
   const submit = () => {
     const value = input.trim();
-    if (!value) return;
+    if (!value || busy) return;
     setInput("");
     if (value.startsWith("/")) {
       onCommand(value.slice(1));
@@ -216,6 +219,8 @@ export default function MobileAskDock({
                   lead={lead}
                   onRunCommand={onCommand}
                   onApprove={onApprove}
+                  onStop={onStop}
+                  onRetry={onRetry}
                 />
 
                 <AnimatePresence initial={false}>
@@ -280,7 +285,7 @@ export default function MobileAskDock({
                       type="text"
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+                      onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) submit(); }}
                       placeholder="ask me anything…"
                       className="flex-1 min-w-0 bg-transparent border-none outline-none"
                       style={{ fontSize: 16, color: C.text, caretColor: C.accent }}
@@ -292,11 +297,15 @@ export default function MobileAskDock({
                       aria-label="Ask input"
                     />
                     <button
-                      onPointerDown={(e) => { e.preventDefault(); submit(); }}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={submit}
+                      disabled={busy || !input.trim()}
                       aria-label="Send"
                       className="jd-pressable flex items-center justify-center"
                       style={{
-                        color: input.trim() ? C.accent : C.muted,
+                        color: !busy && input.trim() ? C.accent : C.muted,
+                        opacity: busy || !input.trim() ? 0.5 : 1,
+                        cursor: busy || !input.trim() ? "not-allowed" : "pointer",
                         width: 40,
                         height: 40,
                         flexShrink: 0,

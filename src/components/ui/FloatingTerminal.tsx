@@ -474,7 +474,7 @@ export default function FloatingTerminal() {
   // that every render keeps current.
   const siteOpsRef = useRef<SiteOps | null>(null);
 
-  const { messages, sendMessage, status, addToolOutput, addToolApprovalResponse } = useChat({
+  const { messages, sendMessage, status, stop, regenerate, addToolOutput, addToolApprovalResponse } = useChat({
     id: "ft",
     transport,
     sendAutomaticallyWhen: ({ messages }) =>
@@ -1011,6 +1011,8 @@ export default function FloatingTerminal() {
             status={status}
             motionEnabled={motionEnabled}
             onSend={onAskSend}
+            onStop={() => { void stop(); }}
+            onRetry={() => { void regenerate(); }}
             onRunCommand={onRunCommand}
             onApprove={onApprove}
           />
@@ -1056,6 +1058,8 @@ export default function FloatingTerminal() {
           status={status}
           motionEnabled={motionEnabled}
           onSend={onAskSend}
+          onStop={() => { void stop(); }}
+          onRetry={() => { void regenerate(); }}
           onCommand={run}
           onApprove={onApprove}
           lead={lines.length ? <LogRows lines={lines} /> : null}
