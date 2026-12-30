@@ -8,7 +8,6 @@
 .link:active { transform: scale(0.98); }
 .link:focus-visible { outline: 1px solid currentColor; outline-offset: 8px; }
 
-/* The object is larger than the room it takes, so the words above stay put. */
 .object {
   position: relative;
   flex: none;
@@ -32,7 +31,6 @@
   transition: opacity 900ms var(--ease-out), filter 1100ms var(--ease-out);
 }
 
-/* For machines that can't run the shader. */
 .object[data-relic="still"]::after {
   content: "";
   position: absolute;
@@ -43,7 +41,6 @@
   background: radial-gradient(40% 48% at 50% 50%, #04030a 40%, #3b2bdb 58%, #db3dc7 72%, #ff7a5c 88%, #9ee6fa 110%, transparent 150%);
 }
 
-/* Three crosshairs on one axis are enough to imply measurement. */
 .object i {
   position: absolute;
   top: 50%;

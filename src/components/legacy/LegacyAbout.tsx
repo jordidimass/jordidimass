@@ -25,7 +25,6 @@ export default function LegacyAbout() {
   return (
     <div className="min-h-[calc(100dvh-4rem)] bg-brand-bg text-brand-accent pt-24 pb-24 px-8">
       <div className="max-w-4xl mx-auto space-y-16">
-        {/* intro section */}
         <section className="space-y-6">
           <h1 className="text-4xl font-light tracking-widest font-serif text-brand-accent">
             jordi dimas
@@ -36,7 +35,6 @@ export default function LegacyAbout() {
           </p>
         </section>
 
-        {/* philosophy section */}
         <motion.section
           initial={{ y: 8 }}
           animate={{ y: 0 }}
@@ -51,7 +49,6 @@ export default function LegacyAbout() {
           </p>
         </motion.section>
 
-        {/* skills section */}
         <motion.section
           initial={{ y: 8 }}
           animate={{ y: 0 }}
@@ -79,7 +76,6 @@ export default function LegacyAbout() {
           </div>
         </motion.section>
 
-        {/* contact/collaboration section */}
         <motion.section
           initial={{ y: 8 }}
           animate={{ y: 0 }}
@@ -92,7 +88,6 @@ export default function LegacyAbout() {
             fellow developers who share a passion for crafting exceptional digital experiences.
           </p>
           
-          {/* New button section */}
           <div className="mt-8">
             <h3 className="text-xl font-light tracking-widest mb-4 font-serif text-brand-accent">let's chat</h3>
             <a 

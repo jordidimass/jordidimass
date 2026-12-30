@@ -16,7 +16,6 @@
   transition: opacity 1400ms var(--ease-out);
 }
 
-/* The frame for machines that can't run the shader: same place, painted once. */
 .still {
   position: absolute;
   top: -70vmax;

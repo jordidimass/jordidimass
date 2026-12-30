@@ -1,10 +1,5 @@
 export const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 
-/**
- * First pass. One texel per character cell: a solid turning on its own axis,
- * marched at the resolution of the type that will print it.
- * r: how dense the glyph is, a: inside the solid.
- */
 export const FORM = `
 precision highp float;
 uniform sampler2D uBefore;
@@ -54,16 +49,13 @@ void main(){
     }
   }
 
-  /* loose characters around the light, breathing rather than blinking */
   float own=hash(cell);
   float air=smoothstep(.34,.95,own*exp(-d*d*9.))*(.32+.10*sin(uTime*.00015+own*40.));
 
-  /* no character switches: each one eases out of what it was */
   vec4 now=vec4(clamp(max(lit*inside,air),0.,1.),0.,0.,inside);
   gl_FragColor=mix(texture2D(uBefore,gl_FragCoord.xy/uGrid),now,uEase);
 }`;
 
-/** Second pass: ground, dark bodies, glow, the printed form, and the shine on top. */
 export const PRINT = `
 precision highp float;
 uniform sampler2D uForm,uGlyphs;
@@ -81,17 +73,11 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float body(vec2 p,vec2 c,vec2 r,float a){return smoothstep(1.,0.,length(rot(a)*(p-c)/r));}
 vec4 cellAt(vec2 px){return texture2D(uForm,px/(uCell*uGrid));}
 
-/* colour the way a thin film gives it: it depends on thickness, not on order */
 vec3 film(float x){
   vec3 c=.5+.5*cos(6.2832*(x+vec3(.0,.30,.58)));
   return c*c*vec3(1.,.62,1.15);
 }
 
-/*
- * Clear dark glass seen side on. u runs -1 to 1 across it, along follows its
- * length. The body stays nearly empty; the edges catch light in broken pieces.
- * rgb: light it catches, a: how much glass is there.
- */
 vec4 glass(float along,float u,float turn){
   float slow=uTime*.000012;
   float body=smoothstep(1.1,.82,abs(u));
@@ -106,7 +92,6 @@ vec4 glass(float along,float u,float turn){
   return vec4(light,body);
 }
 
-/* a few dark stars: a hole, the dusk around it, and the thin light bent past its edge */
 vec4 darkStar(vec2 p){
   vec2 g=p*7.,i=floor(g);
   float h=hash(i+1.);
@@ -134,7 +119,6 @@ void main(){
   float clear=smoothstep(0.,170.*uScale,length(max(box,0.)));
   float sky=smoothstep(56.,190.,(uRes.y-px.y)/uScale);
 
-  /* bodies the light is caught behind */
   float dusk=clamp(body(q,vec2(uSide*.33,-.19),vec2(.40,.25),uSide*.62)*1.15
     +body(q,vec2(-uSide*.17,.29),vec2(.21,.19),.4)*.6
     +body(q,vec2(uSide*.08,-.40),vec2(.17,.31),-uSide*.35)*.9,0.,1.);
@@ -143,12 +127,10 @@ void main(){
   float aura=exp(-dot(q*vec2(1.05,.8),q*vec2(1.05,.8))*6.);
   float flare=exp(-abs(p.x)*150.)*exp(-abs(p.y)*4.2)+exp(-abs(p.y)*150.)*exp(-abs(p.x)*4.2);
 
-  /* the form, softened: its own glow */
   vec2 o=uUnit*vec2(.022,0.)*mix(3.,1.,uFocus);
   float soft=(cellAt(px).a*2.+cellAt(px+o.xy).a+cellAt(px-o.xy).a+cellAt(px+o.yx).a+cellAt(px-o.yx).a
     +cellAt(px+o.xx*.8).a+cellAt(px-o.xx*.8).a+cellAt(px+o.xx*vec2(.8,-.8)).a+cellAt(px-o.xx*vec2(.8,-.8)).a)/10.;
 
-  /* the lens: whatever it passes over resolves into the dots it is printed with */
   float lens=uLensOn*smoothstep(150.,40.,length(px-uLens)/uScale);
   float cellD=length(fract(rot(.32)*px/(5.25*uScale))-.5);
   float tone=clamp(dusk*1.25+soft*lens,0.,1.);
@@ -174,7 +156,6 @@ void main(){
   col=mix(col,mix(amber,cream,.5),smoothstep(.25,1.,heat)*body_*.75);
   col=mix(col,mix(ember,cream,uDark),clamp(flare*.45,0.,1.)*uFocus);
 
-  /* print it */
   vec2 id=floor(px/uCell);
   vec4 form=texture2D(uForm,(id+.5)/uGrid);
   float level=clamp(form.r,0.,1.)*(uRamp-1.);
@@ -187,25 +168,21 @@ void main(){
   vec3 loose=mix(vec3(.76,.24,.07),amber,uDark);
   col=mix(col,mix(loose,dense,form.a),glyph*mix(.85,.95,form.a)*uFocus*(1.-lens*.85)*mix(clear,1.,form.a));
 
-  /* shine */
   float shown=uFocus*mix(clear,1.,.12);
   vec2 rim=p-vec2(-uSide*.06,-.12);
   float ang=atan(rim.y,rim.x);
 
-  /* near the pointer the glass wakes: it leans over, turns its colours, breaks into dots */
   vec2 hand=(uLens-uAt)/uUnit,reach=p-hand;
   float near=uLensOn*exp(-dot(reach,reach)*34.);
   float lean=clamp(length(hand-vec2(-uSide*.06,-.12))-.612,-.05,.05)*near;
   vec4 glassy=glass(ang*.618,(length(rim)-.612-lean)/.017,near*.09)*pow(max(cos(ang-1.75),0.),2.2);
 
-  /* and it stays out of the way of the words in the nav */
   vec2 word=max(max(uNav.xy-px,px-uNav.zw),0.)/uScale;
   float quiet=mix(.05,1.,smoothstep(0.,110.,length(word)));
   glassy*=shown*quiet*mix(.46,.80,near);
   float grain=smoothstep(.08,-.08,cellD-sqrt(clamp(max(glassy.r,max(glassy.g,glassy.b))*1.6,0.,1.))*.60);
   glassy.rgb*=mix(1.,mix(.25,1.25,grain),lens);
 
-  /* on black it is light; on paper it is a shadow with the same colours in it */
   float solid=clamp(glassy.a,0.,1.),caught=max(glassy.r,max(glassy.g,glassy.b));
   vec3 night=mix(col,col*.45+vec3(.014,.018,.028),solid*.75)+glassy.rgb*.80;
   vec3 paper=mix(col*(1.-solid*.10),glassy.rgb/max(caught,.001)*.52,clamp(caught*.72,0.,.72));

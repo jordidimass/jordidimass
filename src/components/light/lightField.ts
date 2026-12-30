@@ -1,52 +1,36 @@
 import { FORM, PRINT, VERTEX } from "./shaders";
 
-/**
- * The light: a solid turning on itself, printed in characters over its own
- * glow. Two small shader passes, no library. Everything on the page that is
- * soft is drawn here; everything sharp is DOM on top.
- */
 export const SHAPES = ["star", "mark"] as const;
 export type Shape = (typeof SHAPES)[number];
 
 export type Box = { left: number; top: number; right: number; bottom: number };
 
 export type Scene = {
-  /** Centre and overall size, in CSS pixels. */
   x: number;
   y: number;
   unit: number;
   shape: Shape;
-  /** How present the dark bodies behind the light are, 0–1. */
   bodies: number;
-  /** Where words are. Dark bodies and shine thin out before they reach them. */
   clearing: Box;
-  /** The nav's words. The glass goes quiet around them. */
   nav: Box;
   dark: boolean;
-  /** false holds one finished frame. */
   moving: boolean;
 };
 
 export type LightField = {
   set: (patch: Partial<Scene>) => void;
-  /** Pointer in CSS pixels, or null when there is nothing to focus. */
   look: (point: { x: number; y: number } | null) => void;
   dispose: () => void;
 };
 
 const MAX_PIXELS = 2_400_000;
 const INTRO_MS = 3200;
-/** Nothing here moves fast enough to need more. */
 const IDLE_FRAME_MS = 1000 / 30;
 const LENS_SETTLE_MS = 1600;
-/** A full turn takes about two and a half minutes. */
 const RADIANS_PER_MS = 0.00004;
-/** How long a character takes to become the next one. */
 const CHARACTER_MS = 900;
-/** The angle a still frame is held at. */
 const RESTING_ANGLE = 0.5;
 const CELL = { width: 7, height: 12 };
-/** One character, from nothing to full size. The light is all lambda. */
 const GLYPH = "λ";
 const SIZES = 12;
 
@@ -89,10 +73,6 @@ function link(gl: WebGLRenderingContext, fragmentSource: string): WebGLProgram |
   return program;
 }
 
-/**
- * Asking for the link status blocks the main thread until the driver is done,
- * which on a first visit is over 100 ms. Let it finish on its own first.
- */
 async function linked(gl: WebGLRenderingContext, program: WebGLProgram) {
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   if (parallel) {
@@ -110,7 +90,6 @@ async function linked(gl: WebGLRenderingContext, program: WebGLProgram) {
   return false;
 }
 
-/** Resolves to null when the machine can't draw this comfortably; a CSS frame stays up instead. */
 export async function createLightField(
   canvas: HTMLCanvasElement,
   initial: Scene,
@@ -156,7 +135,6 @@ export async function createLightField(
     return texture;
   };
   makeTexture(1, gl.NEAREST);
-  /* the form as it is and as it was, swapping places every frame */
   const forms = [0, 2].map((unit) => ({
     unit,
     texture: makeTexture(unit, gl.LINEAR),
@@ -198,7 +176,6 @@ export async function createLightField(
     last = now;
     if (moving) elapsed += dt;
 
-    /* frame-rate independent easing, so 60 and 120 Hz feel the same */
     const ease = (ms: number) => (moving ? 1 - Math.exp(-dt / ms) : 1);
     if (lensTarget) {
       lens.x += (lensTarget.x - lens.x) * ease(240);
@@ -274,7 +251,6 @@ export async function createLightField(
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
 
-    /* whole device pixels per character, or the type goes soft */
     cell = { width: Math.round(CELL.width * scale), height: Math.round(CELL.height * scale) };
     grid = { columns: Math.ceil(canvas.width / cell.width), rows: Math.ceil(canvas.height / cell.height) };
     gl.activeTexture(gl.TEXTURE1);
@@ -289,7 +265,6 @@ export async function createLightField(
     }
     blank = true;
 
-    /* resizing clears the canvas, so repaint in the same frame */
     cancelAnimationFrame(raf);
     draw(performance.now());
   });

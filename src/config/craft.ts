@@ -1,18 +1,14 @@
 export type Project = {
   slug: string;
   name: string;
-  /** Two or three words for the closed row. */
   kind: string;
-  /** What it is for whoever uses it. */
   what: string;
-  /** Who I am on it, not a list of tasks. */
   role: string;
   made: string[];
   href?: string;
   source?: string;
 };
 
-/** Each project's landing page lives at public/craft/<slug>.webp, 960 by 540. */
 export const landing = (project: Project) => `/craft/${project.slug}.webp`;
 
 export const PROJECTS: Project[] = [

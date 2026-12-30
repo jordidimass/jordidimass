@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
-import { slugFromKey, type GalleryImage } from "@/lib/gallery";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { photoName, type GalleryImage } from "@/lib/gallery";
 import DownloadButton from "./[slug]/DownloadButton";
-import PhotoView, { previewed } from "./[slug]/PhotoView";
+import PhotoView from "./[slug]/PhotoView";
 
-/** Matches PREVIEW_OUT_MS in GalleryClient. */
 const PREVIEW_CLOSE_MS = 420;
 const OPEN_MS = 700;
 const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
@@ -30,7 +28,6 @@ function tileOf(index: number) {
   return document.querySelector<HTMLElement>(`[data-gallery-index="${index}"]`);
 }
 
-/** The transform that lays the photograph over its tile, or null if the tile is out of sight. */
 function overTile(photo: HTMLElement, index: number) {
   const tile = tileOf(index)?.getBoundingClientRect();
   if (!tile || !tile.width || tile.bottom < 0 || tile.top > window.innerHeight) return null;
@@ -38,35 +35,26 @@ function overTile(photo: HTMLElement, index: number) {
   return `translate(${tile.left - at.left}px, ${tile.top - at.top}px) scale(${tile.width / at.width})`;
 }
 
-/**
- * A photograph looked at without leaving the gallery. It is laid out by the same
- * rules as the photograph's page, so opening that page moves nothing.
- */
 export default function PhotoPreview({ images, index, swap, closing, onNavigate, onClose }: Props) {
   const image = images[index];
-  const name = image.key.replace(/\.[^.]+$/, "").normalize("NFC");
-  const href = `/gallery/${slugFromKey(image.key)}`;
+  const name = photoName(image.key);
   const rootRef = useRef<HTMLDivElement>(null);
-  const photoRef = useRef<HTMLAnchorElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef(index);
   indexRef.current = index;
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
-  // It grows out of the tile it was opened from.
   useLayoutEffect(() => {
     rootRef.current?.focus({ preventScroll: true });
     const photo = photoRef.current;
     const from = photo && !isStill() ? overTile(photo, indexRef.current) : null;
     const growing = photo && from ? photo.animate([{ transform: from }, { transform: "none" }], { duration: OPEN_MS, easing: EASE }) : null;
-    // The page this leads to, so it is there when asked for.
-    void import("./[slug]/PhotoStage");
     return () => {
       growing?.cancel();
       tileOf(indexRef.current)?.focus({ preventScroll: true });
     };
   }, []);
 
-  // And goes back to the tile of whichever photograph it ended on.
   useLayoutEffect(() => {
     const photo = photoRef.current;
     if (!closing || !photo || isStill()) return;
@@ -76,16 +64,25 @@ export default function PhotoPreview({ images, index, swap, closing, onNavigate,
   }, [closing]);
 
   useEffect(() => {
-    previewed.add(image.key);
-  }, [image.key]);
+    const gallery = document.title;
+    return () => {
+      document.title = gallery;
+    };
+  }, []);
 
-  // The links stay in reach, and "gallery" is the page underneath.
+  useEffect(() => {
+    document.title = `${name} — gallery | Jordi Dimas`;
+  }, [name]);
+
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest('.jd-nav a[href="/gallery"]')) onClose();
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (!(e.target instanceof Element) || !e.target.closest('.jd-nav a[href="/gallery"]')) return;
+      e.preventDefault();
+      onClose();
     };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, [onClose]);
 
   return (
@@ -99,7 +96,7 @@ export default function PhotoPreview({ images, index, swap, closing, onNavigate,
       className="jd-photo jd-peek"
       style={{ "--letters": name.length } as CSSProperties}
       onClick={(e) => {
-        if (!(e.target as Element).closest("a, button")) onClose();
+        if (!(e.target as Element).closest("button")) onClose();
       }}
       onPointerDown={(e) => {
         if (e.pointerType !== "mouse") swipe.current = { x: e.clientX, y: e.clientY };
@@ -120,16 +117,13 @@ export default function PhotoPreview({ images, index, swap, closing, onNavigate,
       </h2>
 
       <div className="jd-photo-frame">
-        <Link
+        <div
           key={image.key}
           ref={photoRef}
-          href={href}
-          draggable={false}
-          aria-label={`open ${name}`}
           className={`jd-peek-photo ${swap ? `photo-swap-${swap}` : ""}`}
         >
           <PhotoView image={image} alt={name} first={false} />
-        </Link>
+        </div>
       </div>
 
       <div className="jd-photo-bar">
@@ -148,9 +142,6 @@ export default function PhotoPreview({ images, index, swap, closing, onNavigate,
           {index + 1} / {images.length}
         </span>
         <DownloadButton url={image.url} filename={image.key} />
-        <Link href={href} aria-label="open its page" className="jd-pressable jd-photo-step">
-          <ArrowUpRight className="jd-photo-icon" strokeWidth={1.75} aria-hidden />
-        </Link>
       </div>
     </div>
   );

@@ -1,8 +1,3 @@
-/**
- * A specimen: a cube of clear glass with a breath of frost on some edges, and
- * thin-film colour wrapped around one dark core. Marched in a single small
- * shader; the glass bends what is inside it differently for red, green and blue.
- */
 const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 
 const FRAGMENT = `
@@ -19,7 +14,6 @@ float noise(vec3 p){
 }
 
 const float HALF=.50;
-/* how much frost has taken hold here: only along edges, and not all of them */
 float grown(vec3 p){
   vec3 a=abs(p);
   float edge=max(min(a.x,a.y),min(max(a.x,a.y),a.z));
@@ -38,7 +32,6 @@ vec3 normal(vec3 p){
   return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));
 }
 
-/* outward from the core: ink, violet, magenta, coral, icy cyan, then nothing */
 vec4 film(float x){
   vec3 c=mix(vec3(.012,.010,.030),vec3(.23,.17,.86),smoothstep(.20,.36,x));
   c=mix(c,vec3(.86,.24,.78),smoothstep(.34,.50,x));
@@ -47,7 +40,6 @@ vec4 film(float x){
   c=mix(c,vec3(.62,.90,.98),smoothstep(.72,.90,x));
   return vec4(c,smoothstep(1.28,.66,x));
 }
-/* how near a ray passes to the core, leaning so the colours sit unevenly */
 float miss(vec3 o,vec3 d){
   vec3 s=vec3(.40,.54,.40);
   vec3 q=o/s,r=normalize(d/s);
@@ -55,7 +47,6 @@ float miss(vec3 o,vec3 d){
   return length(near)*mix(1.,.82,uClear)+dot(near,vec3(.16,-.12,.10))+(noise(near*1.6+2.)-.5)*.28;
 }
 
-/* the studio: one wide softbox that follows the pointer, one strip, a pale floor */
 float studio(vec3 d,vec3 light){
   float box=smoothstep(.72,.95,dot(d,light));
   float strip=smoothstep(.10,.02,abs(d.x*.8+d.y*.35+.45))*smoothstep(-.4,.5,d.z);
@@ -79,7 +70,6 @@ void main(){
   float frost=smoothstep(.05,.90,grown(p))*.80;
   float facing=clamp(-dot(n,rd),0.,1.),rim=pow(1.-facing,2.6);
 
-  /* each colour takes its own way through, further apart when frosted */
   vec3 bent=mix(n,normalize(n+(vec3(noise(p*21.),noise(p*21.+7.),noise(p*21.+13.))-.5)*.7),frost);
   float s=mix(.030,.055,frost);
   vec4 r=film(miss(p,refract(rd,bent,.72-s)));
@@ -88,19 +78,16 @@ void main(){
   vec3 inside=vec3(r.r,g.g,b.b);
   float held=(r.a+g.a+b.a)/3.;
 
-  /* thin film again on the skin, seen only at a glance */
   vec3 skin=.5+.5*cos(6.2832*(facing*1.5+noise(p*2.)*.6+vec3(0.,.28,.55)));
   vec3 mirror=reflect(rd,n);
   float shine=studio(mirror,light);
   float lit=max(dot(n,light),0.);
 
-  /* clear glass: colour within, dark or bright at its edge depending on the room */
   vec3 edge=mix(vec3(.165,.180,.192),vec3(.86,.90,.94),uDark);
   vec3 col=mix(inside,mix(edge,skin,.45),rim*.75);
   float alpha=clamp(max(held,mix(.16,.12,uDark))+rim*.70,0.,1.);
   col=mix(mix(vec3(.70,.735,.735),vec3(.44,.47,.52),uDark),col,clamp(held+rim,0.,1.));
 
-  /* frost: pale, rough, colour only leaking through */
   float grit=noise(p*34.);
   vec3 ice=mix(vec3(.40,.43,.47),vec3(.93,.95,.97),clamp(lit*.85+grit*.35-.05,0.,1.));
   ice=mix(ice,skin,.10+rim*.22);
@@ -118,23 +105,18 @@ void main(){
 
 export type RelicState = {
   dark: boolean;
-  /** false holds one finished frame. */
   moving: boolean;
-  /** Frost gives way to clear glass. */
   clear: boolean;
 };
 
 export type RelicField = {
   set: (patch: Partial<RelicState>) => void;
-  /** Where the light is, from the middle of the object, roughly -1 to 1. */
   light: (x: number, y: number) => void;
   dispose: () => void;
 };
 
 const FRAME_MS = 1000 / 30;
-/** A full turn takes about fifty seconds. */
 const RADIANS_PER_MS = 0.000125;
-/** The angle it starts from, and is held at when still. */
 const RESTING_ANGLE = 0.62;
 const RESTING_LIGHT = { x: -0.5, y: 0.75 };
 
@@ -169,7 +151,6 @@ export async function createRelicField(
   gl.bindAttribLocation(program, 0, "a");
   gl.linkProgram(program);
 
-  // Asking for the result blocks the page until the driver is done; wait for it instead.
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
   while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
     await new Promise((resolve) => setTimeout(resolve, 16));
@@ -240,7 +221,6 @@ export async function createRelicField(
   };
 
   const sizer = new ResizeObserver(([entry]) => {
-    /* drawn larger than shown: that is all the antialiasing it needs */
     const scale = Math.min(devicePixelRatio, 2) * 1.5;
     canvas.width = Math.round(entry.contentRect.width * scale);
     canvas.height = Math.round(entry.contentRect.height * scale);

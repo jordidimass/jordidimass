@@ -20,10 +20,6 @@ const cormorant = Cormorant({
   display: 'swap',
 });
 
-/**
- * Geist, cut to latin, arrows and the weights in use: 18 KB where the package
- * ships 70. Fonts and the first photograph race for the same bandwidth.
- */
 const sans = localFont({
   src: './fonts/GeistLatin.woff2',
   variable: '--font-geist-sans',
@@ -31,7 +27,6 @@ const sans = localFont({
   display: 'swap',
 });
 
-/** Playfair at its largest optical size and lightest weight, cut to latin. */
 const display = localFont({
   src: './fonts/PlayfairDisplayCut.woff2',
   variable: '--font-display-cut',

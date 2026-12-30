@@ -11,7 +11,6 @@ function snapWidth(requested: number): number {
   return GALLERY_WIDTHS[GALLERY_WIDTHS.length - 1];
 }
 
-/** Served by src/app/photo/[width]/[key]/route.ts. */
 const OWN_ORIGIN = "/photo";
 
 export function variantUrl(key: string, width: number, version?: string, base = `${GALLERY_WORKER_URL}/v`): string {
@@ -20,10 +19,6 @@ export function variantUrl(key: string, width: number, version?: string, base = 
   return `${base}/${snapped}/${encodeURIComponent(key)}${suffix}`;
 }
 
-/**
- * `first` is for the photograph a page opens on: it comes through this site's
- * own origin, so it doesn't wait for a second connection to be set up.
- */
 export function pictureSources(
   img: { key: string; url: string; widths?: number[]; version?: string },
   cap: number = Infinity,
@@ -56,7 +51,6 @@ export function galleryLoader({ src, width }: ImageLoaderProps): string {
   return `${GALLERY_WORKER_URL}/v/${snapped}/${encodeURIComponent(key)}${suffix}`;
 }
 
-/** The same, through this site's own origin: for the photograph a page opens on. */
 export function firstPhotoLoader(props: ImageLoaderProps): string {
   return galleryLoader(props).replace(`${GALLERY_WORKER_URL}/v/`, `${OWN_ORIGIN}/`);
 }

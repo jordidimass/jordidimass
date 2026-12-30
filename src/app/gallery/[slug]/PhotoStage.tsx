@@ -5,24 +5,15 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, LayoutGrid } from "lucide-react";
-import { slugFromKey, type GalleryImage } from "@/lib/gallery";
+import { indexFromPath, photoName, slugFromKey, type GalleryImage } from "@/lib/gallery";
 import DownloadButton from "./DownloadButton";
-import PhotoView, { previewed } from "./PhotoView";
+import PhotoView from "./PhotoView";
 
 type Dir = "next" | "prev";
 
 function isStill() {
   return document.documentElement.getAttribute("data-motion") === "off"
     || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function label(key: string) {
-  return key.replace(/\.[^.]+$/, "").normalize("NFC");
-}
-
-function indexFromPath(images: GalleryImage[], pathname: string) {
-  const slug = decodeURIComponent(pathname.split("/").filter(Boolean).pop() ?? "");
-  return images.findIndex((img) => slugFromKey(img.key) === slug);
 }
 
 export default function PhotoStage({ images }: { images: GalleryImage[] }) {
@@ -38,11 +29,9 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
   indexRef.current = index;
 
   const image = images[index];
-  const [seen] = useState(() => previewed.has(image?.key));
-  // One that was previewed is already here from its own address.
-  const [opened] = useState(seen ? null : image?.key);
-  const prevIndex = index > 0 ? index - 1 : null;
-  const nextIndex = index < images.length - 1 ? index + 1 : null;
+  const [opened] = useState(image?.key);
+  const prevIndex = images.length > 1 ? (index - 1 + images.length) % images.length : null;
+  const nextIndex = images.length > 1 ? (index + 1) % images.length : null;
 
   useEffect(() => {
     const onPop = () => {
@@ -82,7 +71,7 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
 
   useEffect(() => {
     if (!image) return;
-    document.title = `${label(image.key)} — gallery | Jordi Dimas`;
+    document.title = `${photoName(image.key)} — gallery | Jordi Dimas`;
   }, [image]);
 
   function press(dir: Dir) {
@@ -120,7 +109,7 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
 
   if (!image) return null;
 
-  const alt = label(image.key);
+  const alt = photoName(image.key);
 
   function step(dir: Dir, to: number | null) {
     const Arrow = dir === "prev" ? ArrowLeft : ArrowRight;
@@ -161,7 +150,7 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
 
   return (
     <div className="jd-photo" style={{ "--letters": alt.length } as CSSProperties}>
-      <h1 key={alt} className={`jd-display jd-photo-title ${seen && !swap ? "" : "jd-focus"}`} data-swap={swap ?? undefined}>
+      <h1 key={alt} className="jd-display jd-photo-title jd-focus" data-swap={swap ?? undefined}>
         {alt}
       </h1>
 

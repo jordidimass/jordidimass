@@ -7,16 +7,13 @@ import { useEdition } from "@/hooks/useEdition";
 import type { Box, LightField, Scene, Shape } from "./lightField";
 import styles from "./light.module.css";
 
-/** From this width the light sits beside the words; below it, above them. */
 const BESIDE = 1024;
 const NAV = 72;
 
-/** Fills its positioned parent, clear of the [data-copy] block next to it. Renders nothing in the legacy edition. */
 export default function Light({ shape }: { shape: Shape }) {
   return useEdition() === "spectral" ? <Lit shape={shape} /> : null;
 }
 
-/** Where the nav's words sit over the light before any scrolling. */
 function navBox(root: HTMLElement): Box {
   const top = root.getBoundingClientRect().top + window.scrollY;
   const boxes = [...document.querySelectorAll("[data-nav-words]")]
@@ -75,7 +72,6 @@ function Lit({ shape }: { shape: Shape }) {
     field.current?.set(latest.current);
   }, [theme, motionEnabled]);
 
-  // The shader arrives after the page is readable, never before it.
   useEffect(() => {
     const root = rootRef.current;
     const canvas = canvasRef.current;
@@ -104,12 +100,10 @@ function Lit({ shape }: { shape: Shape }) {
         created?.dispose();
         return;
       }
-      // Theme, motion or size may have changed while the shader compiled.
       created?.set({ ...compose(root), ...latest.current });
       field.current = created;
       setState(created ? "live" : "still");
     };
-    // Not in every Safari we support.
     const canIdle = "requestIdleCallback" in window;
     const id = canIdle ? requestIdleCallback(start, { timeout: 1200 }) : setTimeout(start, 200);
 

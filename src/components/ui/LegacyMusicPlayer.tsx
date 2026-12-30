@@ -17,7 +17,6 @@ function fmtTime(s: number) {
   return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
 }
 
-/** The player as it was before the redesign, for the legacy edition. */
 export default function LegacyMusicPlayer({
   playing, trackKey, progress, remaining, duration, shuffle, loop,
   togglePlay, switchTrack, onSelectTrack, onToggleShuffle, onToggleLoop, onClose, seek,

@@ -3,7 +3,6 @@ import { GALLERY_WIDTHS, variantUrl } from "@/lib/galleryLoader";
 
 const YEAR = 31536000;
 
-/** A gallery variant on this site's own origin, for the photograph a page opens on. */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ width: string; key: string }> },
@@ -22,7 +21,6 @@ export async function GET(
   return new Response(upstream.body, {
     headers: {
       "content-type": upstream.headers.get("content-type") ?? "image/jpeg",
-      // The version in the URL changes whenever the photograph does.
       "cache-control": version
         ? `public, max-age=${YEAR}, s-maxage=${YEAR}, immutable`
         : "public, max-age=300, s-maxage=300",

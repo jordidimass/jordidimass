@@ -14,8 +14,6 @@ const nextConfig = {
   },
   experimental: {
     inlineCss: true,
-    // The on-disk dev cache kept serving old globals.css after edits, even across
-    // restarts, and grew to gigabytes. Compiling cold takes about three seconds.
     turbopackFileSystemCacheForDev: false,
     optimizePackageImports: ['@mui/icons-material', 'lucide-react', 'motion', '@react-three/drei'],
   },

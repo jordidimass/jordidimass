@@ -7,7 +7,6 @@ import { useEdition } from "@/hooks/useEdition";
 import type { RelicField } from "./relicField";
 import styles from "./relic.module.css";
 
-/** The object beside a call to action. Its link, the closest <a>, clears the frost. */
 export default function Relic({ seed }: { seed: number }) {
   const spectral = useEdition() === "spectral";
   const { theme } = useTheme();
@@ -22,7 +21,6 @@ export default function Relic({ seed }: { seed: number }) {
     field.current?.set(latest.current);
   }, [theme, motionEnabled]);
 
-  // Like the light, it arrives after the page is readable.
   useEffect(() => {
     const canvas = canvasRef.current;
     const link = canvas?.closest("a");

@@ -1,10 +1,3 @@
-/**
- * Which edition of the site is on display. "spectral" is the site; "legacy" is
- * the one it replaced, galaxy and all, reachable from the terminal.
- *
- * The truth lives in <html data-edition>, set before first paint by the inline
- * script in layout.tsx, so CSS and React never disagree about it.
- */
 export type Edition = "spectral" | "legacy";
 
 export const EDITION_KEY = "jd-edition";
@@ -23,7 +16,6 @@ export function setEdition(edition: Edition) {
     if (edition === "legacy") localStorage.setItem(EDITION_KEY, edition);
     else localStorage.removeItem(EDITION_KEY);
   } catch {
-    // Private mode: the edition still changes, it just isn't remembered.
   }
   listeners.forEach((notify) => notify());
 }

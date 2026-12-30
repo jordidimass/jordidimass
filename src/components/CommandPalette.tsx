@@ -142,7 +142,6 @@ const NAV_ITEMS = [
 const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const wordsOf = (text: string) => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-/** Every typed word has to begin a word of the item; its name counts for more than its keywords. */
 function rank(value: string, search: string, keywords: string[] = []) {
   const typed = wordsOf(search);
   if (!typed.length) return 1;
@@ -154,7 +153,6 @@ function rank(value: string, search: string, keywords: string[] = []) {
   return typed.every((word) => name.some((w) => w.startsWith(word))) ? 0.7 : 0.4;
 }
 
-/** cmdk sorts items but not groups, so a music action has to be put on top by hand. */
 const MUSIC_ACTIONS = ["play", "resume", "pause", "next", "previous"];
 const asksForMusic = (search: string) => {
   const [word] = wordsOf(search);
@@ -535,7 +533,6 @@ export default function CommandPalette() {
               </Command.Group>
             )}
 
-            {/* Terminal commands — generated from the one registry. Music has its own group below. */}
             <Command.Group heading="Commands">
               {COMMANDS.filter((c) => !c.hidden && c.group !== "ask" && c.group !== "music").map((c) => (
                 <Command.Item

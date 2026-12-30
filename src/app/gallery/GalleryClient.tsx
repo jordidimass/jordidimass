@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { currentEdition } from "@/lib/edition";
-import { slugFromKey, FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
+import { usePathname, useRouter } from "next/navigation";
+import { currentEdition, subscribeEdition } from "@/lib/edition";
+import { indexFromPath, slugFromKey, FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
 import { pictureSources } from "@/lib/galleryLoader";
 
 const loadPreview = () => import("./PhotoPreview");
 const PhotoPreview = dynamic(loadPreview, { ssr: false });
 
-/** Each edition's preview takes this long to leave. */
 const PREVIEW_OUT_MS = { legacy: 150, spectral: 420 };
 
 function label(key: string): string {
@@ -128,13 +127,24 @@ export default function GalleryClient({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [selected, setSelected] = useState<number | null>(null);
+  const pathname = usePathname() ?? "";
+  const legacy = useSyncExternalStore(subscribeEdition, () => currentEdition() === "legacy", () => false);
+  const [picked, setPicked] = useState<number | null>(null);
+  const addressed = indexFromPath(images, pathname);
+  const wanted = legacy ? picked : addressed < 0 ? null : addressed;
+  const [selected, setSelected] = useState(wanted);
   const [closing, setClosing] = useState(false);
+  if (wanted !== null && (wanted !== selected || closing)) {
+    setSelected(wanted);
+    setClosing(false);
+  } else if (wanted === null && selected !== null && !closing) {
+    setClosing(true);
+  }
   const [loadedUrls, setLoadedUrls] = useState<Set<string>>(new Set());
   const [downloading, setDownloading] = useState(false);
   const [mounted, setMounted] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
-  const closeTimer = useRef<number | null>(null);
+  const leaving = useRef(false);
   useGalleryReveal(gridRef, images.length);
 
   const selectedImage = selected === null ? null : images[selected];
@@ -142,32 +152,43 @@ export default function GalleryClient({
   const [swap, setSwap] = useState<"next" | "prev" | null>(null);
 
   useEffect(() => setMounted(true), []);
-  useEffect(() => () => {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-  }, []);
+  useEffect(() => {
+    if (!closing) return;
+    const timer = window.setTimeout(() => {
+      setSelected(null);
+      setClosing(false);
+    }, motionOff() ? 0 : PREVIEW_OUT_MS[legacy ? "legacy" : "spectral"]);
+    return () => window.clearTimeout(timer);
+  }, [closing, legacy]);
+  useEffect(() => {
+    leaving.current = false;
+  }, [pathname]);
 
   const markLoaded = useCallback((url: string) => {
     setLoadedUrls((prev) => new Set(prev).add(url));
   }, []);
 
   const navigate = useCallback((delta: 1 | -1) => {
+    const step = (from: number) => (from + delta + images.length) % images.length;
     setSwap(delta > 0 ? "next" : "prev");
-    setSelected((c) => (c === null ? null : (c + delta + images.length) % images.length));
-  }, [images.length]);
-
-  const requestClose = useCallback(() => {
-    if (motionOff()) {
-      setSelected(null);
-      setClosing(false);
+    if (legacy) {
+      setPicked((c) => (c === null ? null : step(c)));
       return;
     }
-    setClosing(true);
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => {
-      setSelected(null);
-      setClosing(false);
-    }, PREVIEW_OUT_MS[currentEdition()]);
-  }, []);
+    const from = indexFromPath(images, window.location.pathname);
+    if (from < 0) return;
+    window.history.replaceState(null, "", `/gallery/${slugFromKey(images[step(from)].key)}`);
+  }, [images, legacy]);
+
+  const requestClose = useCallback(() => {
+    if (legacy) {
+      setPicked(null);
+      return;
+    }
+    if (leaving.current || indexFromPath(images, window.location.pathname) < 0) return;
+    leaving.current = true;
+    window.history.back();
+  }, [images, legacy]);
 
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const onSwipeStart = (e: React.PointerEvent) => {
@@ -186,10 +207,10 @@ export default function GalleryClient({
 
   // Prefetch the image page as soon as a modal opens so the Link is instant
   useEffect(() => {
-    if (selectedImage) {
+    if (selectedImage && legacy) {
       router.prefetch(`/gallery/${slugFromKey(selectedImage.key)}`);
     }
-  }, [selectedImage, router]);
+  }, [selectedImage, router, legacy]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -199,7 +220,7 @@ export default function GalleryClient({
       if (e.key === "Escape") requestClose();
       if (e.key === "ArrowLeft") navigate(-1);
       if (e.key === "ArrowRight") navigate(1);
-      if (e.key === "Enter" && !e.repeat) {
+      if (legacy && e.key === "Enter" && !e.repeat) {
         const target = e.target;
         if (target instanceof Element && target.closest("[data-photo-preview] button, [data-photo-preview] a, input, textarea")) return;
         e.preventDefault();
@@ -209,7 +230,7 @@ export default function GalleryClient({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, navigate, images, router, requestClose]);
+  }, [selected, navigate, images, router, requestClose, legacy]);
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -263,16 +284,15 @@ export default function GalleryClient({
           if (!tile) return;
           const index = Number(tile.dataset.galleryIndex);
           if (Number.isNaN(index)) return;
-          if (closeTimer.current) window.clearTimeout(closeTimer.current);
           setSwap(null);
-          setClosing(false);
-          setSelected(index);
+          if (legacy) setPicked(index);
+          else window.history.pushState(null, "", `/gallery/${slugFromKey(images[index].key)}`);
         }}
       >
         {children}
       </div>
 
-      {mounted && selected !== null && currentEdition() !== "legacy" && createPortal(
+      {mounted && selected !== null && !legacy && createPortal(
         <PhotoPreview
           images={images}
           index={selected}
@@ -284,7 +304,7 @@ export default function GalleryClient({
         document.body
       )}
 
-      {mounted && selectedImage && currentEdition() === "legacy" && createPortal(
+      {mounted && selectedImage && legacy && createPortal(
         <div
           data-photo-preview
           data-closing={closing ? "true" : undefined}
