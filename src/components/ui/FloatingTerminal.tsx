@@ -6,17 +6,21 @@ import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
   lastAssistantMessageIsCompleteWithApprovalResponses,
+  isStaticToolUIPart,
+  isTextUIPart,
+  type UIMessage,
 } from "ai";
 import { motion, AnimatePresence } from "motion/react";
 import { X, SkipBack, SkipForward, Pause, ChevronDown } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { TerminalIcon, type TerminalIconHandle } from "./TerminalIcon";
-import AskSurface from "./AskSurface";
+import AskSurface, { AssistantTurn, ThinkingRow } from "./AskSurface";
 import MobileAskDock from "./MobileAskDock";
 import MusicLine from "./MusicLine";
+import TerminalWindow, { TERMINAL_BOX, type TerminalBlock } from "./TerminalWindow";
 import { parseInlineLinks } from "./TerminalMarkdown";
-import { C, MONO } from "./vesper";
+import { C, MONO, TEXT } from "./vesper";
 import { profileData } from "@/config/profile";
 import { useMotionContext } from "@/components/MotionProvider";
 import { useEdition } from "@/hooks/useEdition";
@@ -31,7 +35,7 @@ const MusicPlayer = dynamic(() => import("./MusicPlayer"), { ssr: false });
 const LegacyMusicPlayer = dynamic(() => import("./LegacyMusicPlayer"), { ssr: false });
 
 // ─── Output lines ──────────────────────────────────────────────────────────────
-type TextLine = { id: number; type: "text"; text: string; dim?: boolean };
+type TextLine = { id: number; type: "text"; text: string; dim?: boolean; prompt?: string; turn?: number };
 type LinkLine = { id: number; type: "link"; label: string; href: string; external?: boolean };
 type Line = TextLine | LinkLine;
 
@@ -41,6 +45,8 @@ const nextLineId = () => {
   return g.__jdFtLineId;
 };
 const mkLine = (text: string, dim = false): TextLine => ({ id: nextLineId(), type: "text", text, dim });
+const mkPrompt = (command: string, dim = false): TextLine => ({ ...mkLine(`> ${command}`, dim), prompt: command });
+const mkQuestion = (question: string, turn: number): TextLine => ({ ...mkLine(question), prompt: question, turn });
 const mkLink = (label: string, href: string, external = false): LinkLine => ({ id: nextLineId(), type: "link", label, href, external });
 
 const toLine = (o: OutputLine): Line => {
@@ -113,11 +119,29 @@ function fmtTime(s: number) {
 }
 
 // ─── Shared output + input (used by both layouts) ─────────────────────────────
+function toBlocks(lines: Line[]) {
+  const blocks: { id: number; prompt: string; turn?: number; rows: Line[] }[] = [];
+  for (const line of lines) {
+    if (line.type === "text" && line.prompt !== undefined) blocks.push({ id: line.id, prompt: line.prompt, turn: line.turn, rows: [] });
+    else if (blocks.length) blocks[blocks.length - 1].rows.push(line);
+  }
+  return blocks;
+}
+
+function repliesTo(messages: UIMessage[], turn: number) {
+  let seen = -1;
+  return messages.filter((m) => {
+    if (m.role === "user") seen++;
+    return m.role === "assistant" && seen === turn;
+  });
+}
+
 function LogRows({ lines }: { lines: Line[] }) {
   const router = useRouter();
   return (
     <>
       {lines.map((l, i) => {
+        if (l.type === "text" && l.turn !== undefined) return null;
         if (l.type === "link") {
           return (
             <a
@@ -126,8 +150,8 @@ function LogRows({ lines }: { lines: Line[] }) {
               target={l.external ? "_blank" : "_self"}
               rel={l.external ? "noopener noreferrer" : undefined}
               onClick={l.external ? undefined : (e) => { e.preventDefault(); router.push(l.href); }}
-              style={{ color: C.accent, textDecoration: "none", display: "block", fontSize: 12 }}
-              className="hover:underline hover:opacity-75 transition-opacity duration-150 cursor-pointer leading-5"
+              style={{ color: C.link, display: "block", fontSize: TEXT }}
+              className="jd-term-link jd-term-row hover:underline hover:opacity-75 transition-opacity duration-150 cursor-pointer leading-5"
             >
               {l.label}
             </a>
@@ -137,7 +161,7 @@ function LogRows({ lines }: { lines: Line[] }) {
           <div
             key={`${l.id}-${i}`}
             className="leading-5 whitespace-pre-wrap break-words"
-            style={{ fontSize: 12, color: l.dim ? C.muted : C.text }}
+            style={{ fontSize: TEXT, color: l.dim ? C.muted : C.text }}
           >
             {parseInlineLinks(l.text, router)}
           </div>
@@ -438,6 +462,8 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
   // Desktop: position & size
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: DEFAULT_W, h: DEFAULT_H });
+  const [box, setBox] = useState(TERMINAL_BOX);
+  const [byKey, setByKey] = useState(false);
 
   // Desktop: drag
   const [dragging, setDragging] = useState(false);
@@ -525,6 +551,13 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     },
   });
 
+  const asked = useRef(0);
+  const askQuestion = useCallback((question: string) => {
+    const turn = asked.current++;
+    setLines((prev) => [...prev, mkQuestion(question, turn)]);
+    void sendMessage({ text: question });
+  }, [sendMessage]);
+
   const ensureAudioSrc = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return null;
@@ -581,6 +614,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
 
       e.preventDefault();
       setInstantClose(false);
+      setByKey(true);
       setIsOpen((v) => !v);
     };
 
@@ -615,6 +649,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
           return;
         }
         setInstantClose(true);
+        setByKey(true);
         setIsOpen(false);
       }
     };
@@ -770,7 +805,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     closeTerminal: () => setIsOpen(false),
     enterAsk: (question) => {
       setAskMode(true);
-      if (question) sendMessage({ text: question });
+      if (question) askQuestion(question);
     },
     runCommand: (input) => execute(input, commandCtx()),
     music: {
@@ -796,7 +831,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     edition: { current: currentEdition, set: setEdition },
     photoSlugs: () => photoSlugsRef.current,
     postSlugs: () => postsRef.current,
-  }), [router, playing, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, sendMessage]);
+  }), [router, playing, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, askQuestion]);
 
   useEffect(() => {
     siteOpsRef.current = {
@@ -807,7 +842,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
         return `navigated to ${safe}`;
       },
       runCommand: async (command) => {
-        setLines((prev) => [...prev, mkLine(`> ${command}`, true)]);
+        setLines((prev) => [...prev, mkPrompt(command, true)]);
         return execute(command, commandCtx());
       },
       openExternal: ({ url, label }) => {
@@ -824,17 +859,24 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     if (!line) return;
     setCmdHistory((h) => (h[h.length - 1] === line ? h : [...h, line]));
     setHistIdx(-1);
-    setLines((prev) => [...prev, mkLine(`> ${line}`)]);
+    const question = legacy ? null : line.match(/^ask(?:\s+(.*))?$/i);
+    if (question) {
+      setAskMode(true);
+      if (question[1]) askQuestion(question[1]);
+      return;
+    }
+    setLines((prev) => [...prev, mkPrompt(line)]);
 
     for (const step of line.split("&&").map((p) => p.trim()).filter(Boolean)) {
       try {
-        await execute(step, commandCtx());
+        const said = await execute(step, commandCtx());
+        if (!legacy && /^(open|cd)\b/i.test(step)) setLines((prev) => [...prev, mkLine(said, true)]);
       } catch (err) {
         setLines((prev) => [...prev, mkLine(err instanceof Error ? err.message : "command failed", true)]);
         return;
       }
     }
-  }, [commandCtx]);
+  }, [commandCtx, legacy, askQuestion]);
 
   // ── Submit ────────────────────────────────────────────────────────────────────
   // In ask mode a bare line is a question. A leading "/" escapes back to the
@@ -846,11 +888,34 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     if (value.startsWith("/")) { run(value.slice(1)); return; }
     setCmdHistory((h) => [...h, value]);
     setHistIdx(-1);
-    sendMessage({ text: value });
-  }, [askMode, run, sendMessage]);
+    askQuestion(value);
+  }, [askMode, run, askQuestion]);
+
+  const slash = askMode && input.startsWith("/");
+  const typed = askMode ? (slash ? input.slice(1) : "") : input;
+  const ghost = (() => {
+    if (legacy || !isOpen || histSearch !== null || !typed.trim()) return "";
+    const lower = typed.toLowerCase();
+    const longer = (c: string) => c.length > typed.length && c.toLowerCase().startsWith(lower);
+    const past = [...cmdHistory].reverse().find(longer);
+    if (past) return past.slice(typed.length);
+    const head = typed.includes(" ") ? typed.slice(0, typed.indexOf(" ") + 1) : "";
+    return completionsFor(typed, commandCtx()).map((c) => head + c).find(longer)?.slice(typed.length) ?? "";
+  })();
 
   // ── Keyboard handler ──────────────────────────────────────────────────────────
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const field = e.currentTarget;
+    const atEnd = field.selectionStart === input.length && field.selectionEnd === input.length;
+    if (!legacy && e.key === "Tab" && e.shiftKey) return;
+    if (ghost && atEnd && (e.key === "Tab" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      setInput(input + ghost);
+      setCompletions([]);
+      return;
+    }
+    if (!legacy && e.key === "Enter" && (e.nativeEvent.isComposing || (askMode && !slash && (status === "submitted" || status === "streaming")))) return;
+
     if (e.key === "Tab") {
       e.preventDefault();
       if (askMode && !input.startsWith("/")) return;
@@ -950,6 +1015,16 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     };
   }, [playing, musicStarted, togglePlay, switchTrack, playTrack]);
 
+  const windowHint = () => {
+    if (histSearch !== null) {
+      const hit = histSearch ? [...cmdHistory].reverse().find((c) => c.includes(histSearch)) : undefined;
+      return hit ? `runs ${hit}` : "search your history · esc cancels";
+    }
+    if (completions.length) return completions.join("  ");
+    if (commandHint) return commandHint.replace(" — ", ", ");
+    return askMode ? "/ runs a command · esc goes back" : "help lists everything · tab completes · ↑ goes back";
+  };
+
   const commandHint = (() => {
     const raw = askMode ? (input.startsWith("/") ? input.slice(1) : "") : input;
     const name = raw.trim().split(/\s+/)[0];
@@ -960,8 +1035,8 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
 
   // Suggestion chips and the empty state send straight through.
   const onAskSend = useCallback((text: string) => {
-    sendMessage({ text });
-  }, [sendMessage]);
+    askQuestion(text);
+  }, [askQuestion]);
 
   const onApprove = useCallback((id: string, approved: boolean) => {
     addToolApprovalResponse({ id, approved });
@@ -1040,6 +1115,41 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
     </div>
   );
 
+  const windowBlocks = (): TerminalBlock[] => toBlocks(lines).map(({ id, prompt, turn, rows }) => {
+    if (turn === undefined) return { id, input: prompt, question: false, output: rows.length ? <LogRows lines={rows} /> : null };
+    const last = turn === asked.current - 1;
+    const replies = repliesTo(messages, turn);
+    const waiting = last && busy && !replies.some((m) => m.parts.some((p) => isStaticToolUIPart(p) || (isTextUIPart(p) && p.text)));
+    return {
+      id,
+      input: prompt,
+      question: true,
+      output: (
+        <>
+          {replies.map((m, i) => (
+            <AssistantTurn
+              key={m.id}
+              text={m.parts.filter(isTextUIPart).map((p) => p.text).join("")}
+              tools={m.parts.filter(isStaticToolUIPart)}
+              streaming={last && i === replies.length - 1 && status === "streaming"}
+              motionEnabled={motionEnabled}
+              onRunCommand={onRunCommand}
+              onApprove={onApprove}
+            />
+          ))}
+          {waiting && <ThinkingRow motionEnabled={motionEnabled} withLabel={false} />}
+          {last && status === "error" && (
+            <p role="alert" style={{ color: C.muted }}>
+              couldn’t finish that one.{" "}
+              <button type="button" className="underline underline-offset-4" style={{ color: C.text }} onClick={() => { void regenerate(); }}>try again</button>
+            </p>
+          )}
+          {rows.length ? <LogRows lines={rows} /> : null}
+        </>
+      ),
+    };
+  });
+
   const surface = (
     <AnimatePresence mode="wait" initial={false}>
       {askMode ? (
@@ -1088,6 +1198,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
         <button
           onClick={() => {
             setInstantClose(false);
+            setByKey(false);
             setIsOpen((o) => !o);
           }}
           className="jd-pressable jd-corner right-3.5 z-50 hover:text-neutral-200 transition-colors duration-200"
@@ -1111,19 +1222,19 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
           onRetry={() => { void regenerate(); }}
           onCommand={run}
           onApprove={onApprove}
-          lead={lines.length ? <LogRows lines={lines} /> : null}
+          lead={lines.length ? (legacy ? <LogRows lines={lines} /> : <div><LogRows lines={lines} /></div>) : null}
           hideTrigger={playerExpanded}
         />
       )}
 
       {/* ── Floating music player (hidden while the terminal panel is open) ── */}
-      {!legacy && playerShown && !isOpen && !playerExpanded && (
+      {!legacy && playerShown && !(isMobile && isOpen) && !playerExpanded && (
         <MusicLine
           trackKey={trackDisplay}
           playing={playing}
           progress={progress}
           onToggle={togglePlay}
-          onOpen={() => expandPlayer(true)}
+          onOpen={() => { setByKey(false); setIsOpen(false); expandPlayer(true); }}
         />
       )}
       {(musicStarted || playerOpened) && playerShown && !isOpen && (
@@ -1149,8 +1260,30 @@ export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
         />
       )}
 
-      <AnimatePresence>
-        {isOpen && !isMobile && (
+      <AnimatePresence custom={byKey}>
+        {isOpen && !isMobile && !legacy && (
+          <TerminalWindow
+            key="window"
+            blocks={windowBlocks()}
+            path={`~${pathname === "/" ? "" : pathname}`}
+            asking={askMode}
+            onAsking={(next) => { setAskMode(next); inputRef.current?.focus(); }}
+            value={histSearch !== null ? histSearch : input}
+            onChange={histSearch !== null ? setHistSearch : setInput}
+            onKey={onKey}
+            ghost={ghost || (askMode && !input ? "ask me anything" : "")}
+            hint={windowHint()}
+            inputRef={inputRef}
+            busy={busy}
+            onStop={() => { void stop(); }}
+            onHide={() => { setByKey(false); setIsOpen(false); }}
+            box={box}
+            onBox={setBox}
+            still={byKey}
+            motionEnabled={motionEnabled}
+          />
+        )}
+        {isOpen && !isMobile && legacy && (
           <>
             {
               /* ── Desktop: floating panel ───────────────────────────────────── */

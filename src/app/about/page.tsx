@@ -64,11 +64,13 @@ export default function AboutPage() {
                 </li>
               ))}
             </ul>
-            <ul className={styles.elsewhere}>
+            <ul className={`jd-dim-list ${styles.elsewhere}`}>
               {profileData.links.map((place) => (
                 <li key={place.href}>
-                  <a href={place.href} target="_blank" rel="noopener noreferrer">
-                    {place.title.toLowerCase()}
+                  <a href={place.href} target="_blank" rel="noopener noreferrer" className="jd-roll-link">
+                    <span className="jd-roll">
+                      <span data-label={place.title.toLowerCase()}>{place.title.toLowerCase()}</span>
+                    </span>
                   </a>
                 </li>
               ))}

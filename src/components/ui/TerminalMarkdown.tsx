@@ -3,7 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { isRenderableHref } from "@/lib/siteRoutes";
-import { C } from "./vesper";
+import { C, TEXT } from "./vesper";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -28,8 +28,8 @@ function Link({ label, href, router }: { label: string; href: string; router: Ro
       target={external ? "_blank" : "_self"}
       rel={external ? "noopener noreferrer" : undefined}
       onClick={external ? undefined : (e) => { e.preventDefault(); router.push(href); }}
-      style={{ color: C.accent, textDecoration: "none" }}
-      className="hover:underline hover:opacity-75 transition-opacity duration-150 cursor-pointer"
+      style={{ color: C.link }}
+      className="jd-term-link hover:underline hover:opacity-75 transition-opacity duration-150 cursor-pointer"
     >
       {label}
     </a>
@@ -138,7 +138,7 @@ export function TerminalMarkdown({
         <div
           key={`l${i}`}
           className="leading-5 break-words flex gap-2"
-          style={{ fontSize: 12, color: C.text, paddingLeft: 8 }}
+          style={{ fontSize: TEXT, color: C.text, paddingLeft: 8 }}
         >
           <span style={{ color: C.muted, flexShrink: 0 }} aria-hidden>·</span>
           <span className="min-w-0">{renderInline(bullet[2], router, `l${i}`)}</span>
@@ -152,7 +152,7 @@ export function TerminalMarkdown({
       <div
         key={`l${i}`}
         className="leading-5 whitespace-pre-wrap break-words"
-        style={{ fontSize: 12, color: C.text }}
+        style={{ fontSize: TEXT, color: C.text }}
       >
         {renderInline(line, router, `l${i}`)}
       </div>
@@ -163,7 +163,7 @@ export function TerminalMarkdown({
     const last = out[lastTextIndex] as React.ReactElement<{ children?: React.ReactNode }>;
     out[lastTextIndex] = React.cloneElement(last, undefined, last.props.children, trailing);
   } else if (trailing) {
-    out.push(<div key="caret" style={{ fontSize: 12 }}>{trailing}</div>);
+    out.push(<div key="caret" style={{ fontSize: TEXT }}>{trailing}</div>);
   }
 
   return <>{out}</>;

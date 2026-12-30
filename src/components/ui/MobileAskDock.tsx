@@ -11,7 +11,8 @@ import { COMMANDS } from "@/lib/commands";
 import AskSurface from "./AskSurface";
 import SiteMark from "./SiteMark";
 import { ThinkingOrb } from "thinking-orbs";
-import { C, MONO } from "./vesper";
+import { useEdition } from "@/hooks/useEdition";
+import { C, MONO, PILL } from "./vesper";
 
 const EDGE = 20;
 const DISMISS_FRACTION = 0.4;
@@ -59,6 +60,7 @@ export default function MobileAskDock({
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const dragY = useMotionValue(0);
+  const legacy = useEdition() === "legacy";
   const viewport = useVisualViewport(open);
   useScrollLock(open);
 
@@ -148,7 +150,7 @@ export default function MobileAskDock({
           <motion.div
             key="scrim"
             className="fixed inset-0 z-[62]"
-            style={{ background: "rgba(0,0,0,0.55)" }}
+            style={{ background: legacy ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.25)" }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: exit }}
@@ -180,10 +182,12 @@ export default function MobileAskDock({
                 className="flex flex-col h-full overflow-hidden"
                 style={{
                   y: dragY,
-                  borderRadius: "18px 18px 0 0",
-                  background: C.bg,
+                  borderRadius: legacy ? "18px 18px 0 0" : "10px 10px 0 0",
+                  background: "var(--term-glass)",
+                  backdropFilter: legacy ? undefined : "blur(22px)",
                   border: `1px solid ${C.border}`,
-                  boxShadow: "0 -10px 48px rgba(0,0,0,0.7)",
+                  borderBottomWidth: legacy ? 1 : 0,
+                  boxShadow: legacy ? "0 -10px 48px rgba(0,0,0,0.7)" : "none",
                   fontFamily: MONO,
                 }}
               >
@@ -196,8 +200,8 @@ export default function MobileAskDock({
                   style={{ touchAction: "none", minHeight: 42 }}
                 >
                   <span className="flex items-center gap-2">
-                    <SiteMark size={13} className="text-[#ff8800]" />
-                    <span style={{ fontSize: 11, color: C.muted, letterSpacing: "0.1em" }}>ask mode</span>
+                    {legacy && <SiteMark size={13} className="text-[#ff8800]" />}
+                    <span style={legacy ? { fontSize: 11, color: C.muted, letterSpacing: "0.1em" } : { fontSize: 13, color: C.text }}>{legacy ? "ask mode" : "ask"}</span>
                   </span>
                   <button
                     onClick={close}
@@ -236,7 +240,7 @@ export default function MobileAskDock({
                       <div className="px-4 pt-2" style={{ fontSize: 10, color: C.muted, letterSpacing: "0.08em" }}>
                         terminal commands
                       </div>
-                      <div className="flex flex-wrap gap-1.5 px-4 pt-1.5 pb-2.5">
+                      <div className={`flex flex-wrap px-4 pt-1.5 pb-2.5 ${legacy ? "gap-1.5" : "gap-x-5 gap-y-1.5"}`}>
                         {slashMatches.map((c) => (
                           <button
                             key={c.cmd}
@@ -245,9 +249,8 @@ export default function MobileAskDock({
                             style={{
                               fontSize: 12,
                               color: C.muted,
-                              border: `1px solid ${C.border}`,
-                              borderRadius: 999,
-                              padding: "7px 12px",
+                              ...PILL,
+                              padding: "7px var(--term-pill-pad, 12px)",
                               minHeight: 34,
                             }}
                           >
@@ -263,7 +266,7 @@ export default function MobileAskDock({
                   className="shrink-0"
                   style={{
                     borderTop: `1px solid ${C.border}`,
-                    padding: "8px 12px",
+                    padding: legacy ? "8px 12px" : "4px 4px",
                     paddingBottom: viewport.keyboardOpen
                       ? 8
                       : "calc(10px + env(safe-area-inset-bottom))",
@@ -274,8 +277,8 @@ export default function MobileAskDock({
                     style={{
                       minHeight: 46,
                       borderRadius: 999,
-                      background: "#181818",
-                      border: `1px solid ${input.trim() ? C.dim : C.border}`,
+                      background: legacy ? "#181818" : "none",
+                      border: legacy ? `1px solid ${input.trim() ? C.dim : C.border}` : 0,
                       transition: "border-color 150ms var(--ease-out)",
                     }}
                   >

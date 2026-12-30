@@ -259,7 +259,7 @@ export const COMMANDS: Command[] = [
     run: (ctx) => {
       ctx.print([
         text("jordi dimas"),
-        text("software developer from guatemala, with a deep fascination for physics,"),
+        text("software developer with a deep fascination for physics,"),
         text("systems theory, and the intricate world of computer science."),
         text(""),
         text("i believe in the power of continuous learning and the beauty of elegant"),
@@ -271,7 +271,7 @@ export const COMMANDS: Command[] = [
         text("fellow developers who share a passion for crafting exceptional digital"),
         text("experiences."),
       ]);
-      return "software developer from guatemala; physics, systems theory, computer science";
+      return "software developer; physics, systems theory, computer science";
     },
   },
   {
