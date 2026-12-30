@@ -81,19 +81,20 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float body(vec2 p,vec2 c,vec2 r,float a){return smoothstep(1.,0.,length(rot(a)*(p-c)/r));}
 vec4 cellAt(vec2 px){return texture2D(uForm,px/(uCell*uGrid));}
 
-/* a rainbow in deep tones, from -1 to 1: wine, rust, moss, petrol, indigo, plum */
-vec3 rainbow(float x,float width){
-  vec3 at=(vec3(x)-vec3(-1.,-.6,-.2))/width,on=(vec3(x)-vec3(.2,.6,1.))/width;
-  at=exp(-at*at);on=exp(-on*on);
-  return at.x*vec3(.74,.04,.20)+at.y*vec3(.80,.27,.03)+at.z*vec3(.34,.44,.06)
-    +on.x*vec3(.02,.47,.46)+on.y*vec3(.13,.19,.86)+on.z*vec3(.52,.08,.62);
+/* a dark spectrum, from 0 to 1: dried blood, plum, bruised violet, ultramarine, ink */
+vec3 spectrum(float x){
+  vec3 c=mix(vec3(.36,.055,.045),vec3(.27,.045,.13),smoothstep(0.,.28,x));
+  c=mix(c,vec3(.17,.07,.29),smoothstep(.22,.50,x));
+  c=mix(c,vec3(.075,.115,.36),smoothstep(.45,.75,x));
+  return mix(c,vec3(.03,.045,.12),smoothstep(.72,1.,x));
 }
 
-/* a streak of light split by glass, one tone after another along its length */
-vec3 streak(vec2 p,vec2 c,vec2 r,float a,float split){
+/* a streak of light split by glass; a is how much of it there is */
+vec4 streak(vec2 p,vec2 c,vec2 r,float a,float split){
   vec2 q=rot(a)*(p-c);
   float reach=r.x+split;
-  return rainbow(q.x/reach,.32)*exp(-q.x*q.x/(reach*reach)-q.y*q.y/(r.y*r.y))*1.25;
+  float there=exp(-q.x*q.x/(reach*reach)-q.y*q.y/(r.y*r.y));
+  return vec4(spectrum(q.x/reach*.5+.5),1.)*there;
 }
 
 /* a few four-point glints that hold still and slowly breathe */
@@ -177,7 +178,7 @@ void main(){
   float t=uTime*.00003;
   vec2 axis=vec2(uSide*.80,-.60);
   float slant=.30*uSide;
-  vec3 s=streak(p,axis*.44+vec2(.02,.05),vec2(.070,.013),slant,.046)*(.62+.12*sin(t*3.1));
+  vec4 s=streak(p,axis*.44+vec2(.02,.05),vec2(.070,.013),slant,.046)*(.62+.12*sin(t*3.1));
   s+=streak(p,axis*.52+vec2(-.05,-.01),vec2(.095,.019),slant,.064)*(.68+.12*sin(t*2.3+1.));
   s+=streak(p,axis*.60+vec2(.04,.03),vec2(.048,.010),slant,.034)*(.50+.12*sin(t*3.7+2.));
   s+=streak(p,-axis*.50+vec2(.06,.02),vec2(.080,.015),slant,.052)*(.42+.10*sin(t*2.7+4.));
@@ -186,12 +187,12 @@ void main(){
   vec2 rim=p-vec2(-uSide*.06,-.12);
   float ang=atan(rim.y,rim.x)-(1.75+.18*sin(t));
   /* the rim of the glass */
-  s+=rainbow((.618-length(rim))/.0135,.27)*pow(max(cos(ang),0.),4.)*.62;
+  s*=mix(.38,1.,uDark);
+  float across=(.618-length(rim))/mix(.022,.034,uDark)+.5;
+  s+=vec4(spectrum(across),1.)*smoothstep(0.,.22,across)*smoothstep(1.,.70,across)*pow(max(cos(ang),0.),mix(6.,4.,uDark))*mix(.72,.95,uDark);
 
-  /* laid on like pigment, so the tones stay deep instead of washing out in the glow */
-  s*=uFocus*mix(clear,1.,.12);
-  float strength=max(s.r,max(s.g,s.b));
-  col=mix(col,s/max(strength,.001)*mix(.62,.82,uDark),clamp(strength*1.15,0.,.88));
+  /* laid on like pigment: it covers the glow, it doesn't add to it */
+  col=mix(col,s.rgb/max(s.a,.001),clamp(s.a*1.1,0.,.9)*uFocus*mix(clear,1.,.12));
 
   col+=sparkle(p+.3)*smoothstep(.95,.12,d)*uFocus*mix(clear,1.,.12)*mix(.6,.95,uDark);
 
