@@ -40,7 +40,7 @@ export default function MusicLine({ trackKey, playing, progress, onToggle, onOpe
               ? <Pause size={14} strokeWidth={0} fill="currentColor" />
               : <Play size={14} strokeWidth={0} fill="currentColor" />}
           </button>
-          <button type="button" className={styles.name} onClick={onOpen} aria-label={`Open player: ${song} by ${artist}`}>
+          <button type="button" className={styles.name} onClick={onOpen} aria-label={`${song} ${artist}, open player`}>
             <span style={{ "--played": Number.isFinite(progress) ? progress / 100 : 0 } as React.CSSProperties}>
               {song} <i>{artist}</i>
             </span>
