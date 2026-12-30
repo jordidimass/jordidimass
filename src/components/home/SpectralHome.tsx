@@ -5,7 +5,7 @@ import styles from "./home.module.css";
 export default function SpectralHome() {
   return (
     <section className={styles.home} data-spectral>
-      <Light shape="star" clears="copy" />
+      <Light shape="star" />
       <div className={styles.copy} data-copy>
         <h1 className={`jd-display ${styles.headline}`}>
           <span>my place </span>

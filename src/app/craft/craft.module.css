@@ -1,60 +1,104 @@
-.craft { margin-top: -4rem; }
+/* An index: names, hairlines, and everything else only when asked for. */
+.chapter { display: grid; gap: 14px; margin-bottom: 56px; }
+.label { font-size: 15px; font-weight: 500; }
+.chapter li { border-top: 1px solid var(--color-hair); }
+.chapter li:last-child { border-bottom: 1px solid var(--color-hair); }
 
-.stage {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  margin-bottom: -100svh;
+.row { interpolate-size: allow-keywords; scroll-margin-top: 6rem; }
+.row::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 700ms var(--ease-out),
+    content-visibility 700ms allow-discrete;
 }
+.row[open]::details-content { height: auto; }
 
-.plate {
-  position: relative;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-start;
-  padding: 50svh var(--edge) max(88px, calc(env(safe-area-inset-bottom) + 80px));
+.head {
+  display: grid;
+  grid-template-columns: 1fr auto 12px;
+  align-items: center;
+  gap: 20px;
+  padding: 13px 0;
+  cursor: pointer;
+  list-style: none;
 }
+.head::-webkit-details-marker { display: none; }
+.head:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+.name { justify-self: start; font-size: clamp(1.625rem, 2.5vw, 2.25rem); line-height: 1.05; }
+.kind { color: var(--color-brand-muted); font-size: 15px; }
 
-.title,
-.name { margin: 0 0 0.24em -0.045em; }
-.title { font-size: min(34vw, 20svh, 170px); }
-.name { font-size: min(18vw, 14svh, 118px); }
-
-.what {
-  max-width: 34ch;
-  margin: 0 0 20px;
-  font-size: 18px;
-  line-height: 1.5;
-  text-wrap: pretty;
+.mark { position: relative; width: 11px; height: 11px; }
+.mark::before,
+.mark::after {
+  content: "";
+  position: absolute;
+  inset: 5px 0;
+  background: currentColor;
+  transition: transform 700ms var(--ease-out);
 }
-.index { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 17px; }
-.index a { display: inline-block; padding: 6px 0; }
+.mark::after { transform: rotate(90deg); }
+.row[open] .mark::before { transform: rotate(180deg); }
+.row[open] .mark::after { transform: rotate(180deg); }
 
+.body { display: grid; gap: 24px; padding: 8px 0 32px; }
+.row[open] .body { animation: settle 900ms var(--ease-out) both; }
+@keyframes settle {
+  from { filter: blur(10px); opacity: 0; }
+}
+.what { max-width: 40ch; font-size: 17px; line-height: 1.5; text-wrap: pretty; }
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 4px 20px;
-  margin: 0 0 20px;
+  max-width: 46ch;
+  margin: 18px 0;
   font-size: 15px;
+  line-height: 1.45;
 }
 .facts dt { color: var(--color-brand-muted); }
-
-.doors { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; }
-.source {
+.doors { display: flex; gap: 24px; font-size: 15px; font-weight: 500; }
+.doors a {
   padding: 8px 0;
   text-decoration: underline 1px;
   text-decoration-color: var(--color-hair);
   text-underline-offset: 5px;
 }
+.landing { width: 100%; height: auto; border-radius: 2px; }
+
+.preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: clamp(300px, 30vw, 460px);
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+}
+.preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  opacity: 0;
+  filter: blur(14px);
+  transition: opacity 500ms var(--ease-out), filter 800ms var(--ease-out);
+}
+.preview img[data-on] { opacity: 1; filter: blur(0); }
+
 @media (hover: hover) and (pointer: fine) {
-  .source:hover { text-decoration-color: currentColor; }
+  .doors a:hover { text-decoration-color: currentColor; }
+}
+@media (min-width: 768px) {
+  .body { grid-template-columns: 1fr minmax(0, 420px); gap: 48px; padding-bottom: 40px; }
+}
+@media (min-width: 1024px) {
+  .chapter { grid-template-columns: 1fr 2.6fr; margin-bottom: 88px; }
+  .label { position: sticky; top: 104px; align-self: start; padding-top: 22px; }
 }
 
-@media (min-width: 1024px) {
-  .plate { padding: 7rem 0 72px var(--edge); max-width: 50vw; }
-  .title { font-size: min(15vw, 30svh, 270px); }
-  .name { font-size: min(8.6vw, 19svh, 160px); }
-  .index { flex-direction: column; gap: 0; }
+:global([data-motion="off"]) :is(.row, .row::details-content, .mark::before, .mark::after, .preview img) {
+  transition: none;
 }
+:global([data-motion="off"]) .row[open] .body { animation: none; }

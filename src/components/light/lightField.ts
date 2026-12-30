@@ -5,7 +5,7 @@ import { FORM, PRINT, VERTEX } from "./shaders";
  * glow. Two small shader passes, no library. Everything on the page that is
  * soft is drawn here; everything sharp is DOM on top.
  */
-export const SHAPES = ["star", "cell", "watch", "planet", "burst", "wheel", "mark"] as const;
+export const SHAPES = ["star", "mark"] as const;
 export type Shape = (typeof SHAPES)[number];
 
 export type Box = { left: number; top: number; right: number; bottom: number };
@@ -16,8 +16,6 @@ export type Scene = {
   y: number;
   unit: number;
   shape: Shape;
-  /** 0 is a blur of warm air, 1 is resolved. Eased. */
-  focus: number;
   /** How present the dark bodies behind the light are, 0–1. */
   bodies: number;
   /** Where words are. Dark bodies and shine thin out before they reach them. */
@@ -35,11 +33,14 @@ export type LightField = {
 };
 
 const MAX_PIXELS = 2_400_000;
-const INTRO_MS = 1800;
-/** Characters turn in steps anyway; more frames than this only cost battery. */
-const IDLE_FRAME_MS = 1000 / 24;
-const LENS_SETTLE_MS = 900;
-const RADIANS_PER_MS = 0.00042;
+const INTRO_MS = 3200;
+/** Nothing here moves fast enough to need more. */
+const IDLE_FRAME_MS = 1000 / 30;
+const LENS_SETTLE_MS = 1600;
+/** A full turn takes about a minute. */
+const RADIANS_PER_MS = 0.0001;
+/** How long a character takes to become the next one. */
+const CHARACTER_MS = 420;
 /** The angle a still frame is held at. */
 const RESTING_ANGLE = 0.5;
 const CELL = { width: 7, height: 12 };
@@ -146,16 +147,20 @@ export async function createLightField(
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return texture;
   };
-  const formTexture = makeTexture(0, gl.LINEAR);
   makeTexture(1, gl.NEAREST);
-  const formTarget = gl.createFramebuffer();
+  /* the form as it is and as it was, swapping places every frame */
+  const forms = [0, 2].map((unit) => ({
+    unit,
+    texture: makeTexture(unit, gl.LINEAR),
+    target: gl.createFramebuffer(),
+  }));
+  let blank = true;
 
   const scene = { ...initial };
   let view = { width: 0, height: 0, scale: 1 };
   let cell = { width: 1, height: 1 };
   let grid = { columns: 1, rows: 1 };
   let shade = scene.dark ? 1 : 0;
-  let focus = scene.focus;
   let lens = { x: 0, y: 0 };
   let lensTarget: { x: number; y: number } | null = null;
   let lensOn = 0;
@@ -174,7 +179,7 @@ export async function createLightField(
     const shadeTarget = scene.dark ? 1 : 0;
     const intro = moving ? Math.min((now - startedAt) / INTRO_MS, 1) : 1;
     const awake =
-      intro < 1 || now - lensMovedAt < LENS_SETTLE_MS || shade !== shadeTarget || focus !== scene.focus;
+      intro < 1 || now - lensMovedAt < LENS_SETTLE_MS || shade !== shadeTarget;
 
     if (moving && !awake && now - last < IDLE_FRAME_MS - 2) {
       schedule();
@@ -188,14 +193,12 @@ export async function createLightField(
     /* frame-rate independent easing, so 60 and 120 Hz feel the same */
     const ease = (ms: number) => (moving ? 1 - Math.exp(-dt / ms) : 1);
     if (lensTarget) {
-      lens.x += (lensTarget.x - lens.x) * ease(90);
-      lens.y += (lensTarget.y - lens.y) * ease(90);
+      lens.x += (lensTarget.x - lens.x) * ease(240);
+      lens.y += (lensTarget.y - lens.y) * ease(240);
     }
-    lensOn += ((lensTarget ? 1 : 0) - lensOn) * ease(160);
+    lensOn += ((lensTarget ? 1 : 0) - lensOn) * ease(380);
     shade += (shadeTarget - shade) * ease(70);
-    focus += (scene.focus - focus) * ease(70);
     if (Math.abs(shade - shadeTarget) < 0.004) shade = shadeTarget;
-    if (Math.abs(focus - scene.focus) < 0.004) focus = scene.focus;
 
     const { width, height, scale } = view;
     const x = scene.x * scale;
@@ -203,11 +206,17 @@ export async function createLightField(
     const unit = scene.unit * scale;
     const box = scene.clearing;
 
+    forms.reverse();
+    const [form, before] = forms;
     gl.useProgram(formProgram);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, formTarget);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, form.target);
     gl.viewport(0, 0, grid.columns, grid.rows);
     const f = (name: string) => at(formProgram!, name);
     gl.uniform2f(f("uCell"), cell.width, cell.height);
+    gl.uniform1i(f("uBefore"), before.unit);
+    gl.uniform2f(f("uGrid"), grid.columns, grid.rows);
+    gl.uniform1f(f("uEase"), blank ? 1 : ease(CHARACTER_MS));
+    blank = false;
     gl.uniform2f(f("uAt"), x, y);
     gl.uniform1f(f("uUnit"), unit);
     gl.uniform1f(f("uSpin"), RESTING_ANGLE + elapsed * RADIANS_PER_MS);
@@ -219,7 +228,7 @@ export async function createLightField(
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     const u = (name: string) => at(printProgram!, name);
-    gl.uniform1i(u("uForm"), 0);
+    gl.uniform1i(u("uForm"), form.unit);
     gl.uniform1i(u("uGlyphs"), 1);
     gl.uniform2f(u("uRes"), canvas.width, canvas.height);
     gl.uniform2f(u("uAt"), x, y);
@@ -230,7 +239,7 @@ export async function createLightField(
     gl.uniform1f(u("uScale"), scale);
     gl.uniform1f(u("uUnit"), unit);
     gl.uniform1f(u("uDark"), shade);
-    gl.uniform1f(u("uFocus"), (1 - Math.pow(1 - intro, 4)) * focus);
+    gl.uniform1f(u("uFocus"), 1 - Math.pow(1 - intro, 4));
     gl.uniform1f(u("uTime"), elapsed);
     gl.uniform1f(u("uLensOn"), lensOn);
     gl.uniform1f(u("uSide"), scene.x > width * 0.6 ? -1 : 1);
@@ -262,10 +271,13 @@ export async function createLightField(
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawGlyphs(cell.width, cell.height));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, grid.columns, grid.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, formTarget);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, formTexture, 0);
+    for (const { unit, texture, target } of forms) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, grid.columns, grid.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    }
+    blank = true;
 
     /* resizing clears the canvas, so repaint in the same frame */
     cancelAnimationFrame(raf);

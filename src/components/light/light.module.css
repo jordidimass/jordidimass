@@ -13,7 +13,7 @@
 }
 .light[data-light="live"] .canvas {
   opacity: 1;
-  transition: opacity 500ms var(--ease-out);
+  transition: opacity 1400ms var(--ease-out);
 }
 
 /* The frame for machines that can't run the shader: same place, painted once. */

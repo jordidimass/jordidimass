@@ -3,44 +3,26 @@ export const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`
 /**
  * First pass. One texel per character cell: a solid turning on its own axis,
  * marched at the resolution of the type that will print it.
- * r: how dense the glyph is, g: heat (nearness to the core), a: inside the solid.
+ * r: how dense the glyph is, a: inside the solid.
  */
 export const FORM = `
 precision highp float;
-uniform vec2 uCell,uAt;
-uniform float uUnit,uSpin,uShape,uTime;
+uniform sampler2D uBefore;
+uniform vec2 uCell,uAt,uGrid;
+uniform float uUnit,uSpin,uShape,uTime,uEase;
 
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float star(vec3 p,vec3 r){p=pow(abs(p)/r+1e-4,vec3(.5));return (p.x+p.y+p.z-1.)*.10;}
-float ring(vec3 p,float R,float r){return length(vec2(length(p.xy)-R,p.z))-r;}
-float box(vec3 p,float s){p=abs(p);return max(p.x,max(p.y,p.z))-s;}
 float frame(vec3 p,float s,float w){
   p=abs(p);
   float hole=min(max(p.x,p.y),min(max(p.y,p.z),max(p.x,p.z)));
-  return max(box(p,s),(s-w)-hole);
+  return max(max(p.x,max(p.y,p.z))-s,(s-w)-hole);
 }
-
-float form(vec3 p){
-  if(uShape<.5)return star(p,vec3(.56,.68,.56));
-  if(uShape<1.5)return max(box(p,.235),.083-min(max(abs(p.x),abs(p.y)),min(max(abs(p.y),abs(p.z)),max(abs(p.x),abs(p.z)))));
-  if(uShape<2.5){
-    vec3 q=p;q.yz=rot(1.15)*q.yz;q.xz=rot(uSpin*.9)*q.xz;
-    return min(length(p)-.10,min(ring(p,.38,.030),ring(q,.27,.026)));
-  }
-  if(uShape<3.5)return length(p)-.325;
-  if(uShape<4.5){vec3 q=p;q.xy=rot(.785)*q.xy;return min(star(p,vec3(.52,.62,.40)),star(q,vec3(.60,.60,.34)));}
-  if(uShape<5.5){
-    float a=atan(p.y,p.x);a=mod(a+.5236,1.0472)-.5236;
-    vec2 s=length(p.xy)*vec2(cos(a),sin(a));
-    float spoke=max(max(abs(s.y)-.016,abs(p.z)-.02),length(p.xy)-.34);
-    return min(min(ring(p,.35,.044),spoke),length(p*vec3(1.,1.,1.4))-.065);
-  }
-  return frame(p,.24,.036);
-}
+float form(vec3 p){return uShape<.5?star(p,vec3(.56,.68,.56)):frame(p,.24,.036);}
 
 vec3 pose(vec3 p){
-  p.yz=rot(uShape<.5||(uShape>3.5&&uShape<4.5)?.10:.42)*p.yz;
+  p.yz=rot(uShape<.5?.10:.42)*p.yz;
   p.xz=rot(uSpin)*p.xz;
   return p;
 }
@@ -69,22 +51,16 @@ void main(){
       float back=max(dot(n,normalize(vec3(.8,-.2,.35))),0.);
       float rim=pow(1.-clamp(n.z,0.,1.),3.);
       lit=.10+key*.66+back*.20+rim*.16+(z+.05)*.45;
-      if(uShape>2.5&&uShape<3.5){
-        vec3 land=pose(h)*vec3(9.,11.,9.);
-        float mass=sin(land.x+sin(land.y*.7))*cos(land.z+1.3)+.55*sin(land.y+land.z*1.4);
-        lit*=mix(.42,1.12,smoothstep(-.05,.18,mass));
-      }
-      /* no two characters hold still for long */
-      lit+=(hash(cell+floor(uTime*.004+hash(cell+3.)*9.)*5.)-.5)*.13;
     }
   }
 
-  /* loose characters the light throws off, thinning with distance */
-  float step_=floor(uTime*.0022+hash(cell)*7.);
-  float dust=hash(cell+step_*17.)*exp(-d*d*9.);
-  float air=smoothstep(.34,.95,dust)*.42;
+  /* loose characters around the light, breathing rather than blinking */
+  float own=hash(cell);
+  float air=smoothstep(.34,.95,own*exp(-d*d*9.))*(.32+.10*sin(uTime*.0003+own*40.));
 
-  gl_FragColor=vec4(clamp(max(lit*inside,air),0.,1.),clamp(1.-d*2.1,0.,1.),0.,inside);
+  /* no character switches: each one eases out of what it was */
+  vec4 now=vec4(clamp(max(lit*inside,air),0.,1.),0.,0.,inside);
+  gl_FragColor=mix(texture2D(uBefore,gl_FragCoord.xy/uGrid),now,uEase);
 }`;
 
 /** Second pass: ground, dark bodies, glow, the printed form, and the shine on top. */
@@ -112,16 +88,15 @@ vec3 streak(vec2 p,vec2 c,vec2 r,float a,float split){
   return exp(-x*x-q.y*q.y/(r.y*r.y));
 }
 
-/* tiny four-point glints, each on its own clock */
-vec3 sparkle(vec2 p,float size,float seed){
-  vec2 g=p*size,i=floor(g);
-  float h=hash(i+seed);
-  if(h<.80)return vec3(0.);
-  vec2 f=fract(g)-.5-(vec2(hash(i+seed+3.),hash(i+seed+7.))-.5)*.55;
-  float on=pow(.5+.5*sin(uTime*.0011*(.6+h)+h*61.),7.);
-  float s=exp(-abs(f.x)*30.)*exp(-abs(f.y)*7.)+exp(-abs(f.y)*30.)*exp(-abs(f.x)*7.)+exp(-dot(f,f)*260.);
-  vec3 tint=mix(vec3(1.,.62,.30),vec3(.45,.78,1.),hash(i+seed+11.));
-  return mix(tint,vec3(1.),smoothstep(.35,1.1,s))*s*on;
+/* a few four-point glints that hold still and slowly breathe */
+vec3 sparkle(vec2 p){
+  vec2 g=p*7.,i=floor(g);
+  float h=hash(i+1.);
+  if(h<.88)return vec3(0.);
+  vec2 f=fract(g)-.5-(vec2(hash(i+4.),hash(i+8.))-.5)*.55;
+  float s=exp(-abs(f.x)*34.)*exp(-abs(f.y)*9.)+exp(-abs(f.y)*34.)*exp(-abs(f.x)*9.)+exp(-dot(f,f)*320.);
+  vec3 tint=mix(vec3(1.,.62,.30),vec3(.45,.78,1.),hash(i+12.));
+  return mix(tint,vec3(1.),smoothstep(.35,1.1,s))*s*(.42+.16*sin(uTime*.00025+h*61.));
 }
 
 void main(){
@@ -130,7 +105,7 @@ void main(){
   float d=length(p);
   float spread=mix(1.9,1.,uFocus);
 
-  vec2 n=vec2(fbm(p*2.3+uTime*.000035),fbm(p*2.3+vec2(8.2,-uTime*.000035)))-.5;
+  vec2 n=vec2(fbm(p*2.3+uTime*.000016),fbm(p*2.3+vec2(8.2,-uTime*.000016)))-.5;
   vec2 q=(p+n*.17*smoothstep(.02,.34,d))/spread;
 
   vec2 box=max(uCopy.xy-px,px-uCopy.zw);
@@ -175,36 +150,39 @@ void main(){
   float body_=smoothstep(0.,.75,soft)*uFocus;
   col=mix(col,ember,body_*.92);
   col=mix(col,mix(amber,cream,.5),smoothstep(.25,1.,heat)*body_*.75);
-  col=mix(col,mix(ember,cream,uDark),clamp(flare*.8,0.,1.)*uFocus);
+  col=mix(col,mix(ember,cream,uDark),clamp(flare*.45,0.,1.)*uFocus);
 
   /* print it */
   vec2 id=floor(px/uCell);
   vec4 form=texture2D(uForm,(id+.5)/uGrid);
-  float level=floor(clamp(form.r,0.,.999)*uRamp);
+  float level=clamp(form.r,0.,1.)*(uRamp-1.);
   vec2 g=fract(px/uCell);
-  float glyph=texture2D(uGlyphs,vec2((level+g.x)/uRamp,g.y)).r;
+  float glyph=mix(
+    texture2D(uGlyphs,vec2((floor(level)+g.x)/uRamp,g.y)).r,
+    texture2D(uGlyphs,vec2((min(floor(level)+1.,uRamp-1.)+g.x)/uRamp,g.y)).r,
+    smoothstep(.2,.8,fract(level)));
   vec3 dense=mix(vec3(.50,.07,.03),cream,smoothstep(.34,.80,form.r));
   vec3 loose=mix(vec3(.76,.24,.07),amber,uDark);
   col=mix(col,mix(loose,dense,form.a),glyph*mix(.85,.95,form.a)*uFocus*(1.-lens*.85)*mix(clear,1.,form.a));
 
   /* shine */
-  float t=uTime*.00021;
+  float t=uTime*.00006;
   vec2 axis=vec2(uSide*.80,-.60);
   float slant=.30*uSide;
-  vec3 s=streak(p,axis*.44+vec2(.02,.05),vec2(.070,.013),slant,.046)*(.85+.35*sin(t*3.1));
-  s+=streak(p,axis*.52+vec2(-.05,-.01),vec2(.095,.019),slant,.064)*(.95+.30*sin(t*2.3+1.));
-  s+=streak(p,axis*.60+vec2(.04,.03),vec2(.048,.010),slant,.034)*(.75+.45*sin(t*3.7+2.));
-  s+=streak(p,-axis*.50+vec2(.06,.02),vec2(.080,.015),slant,.052)*(.60+.35*sin(t*2.7+4.));
-  s+=streak(p,-axis*.66,vec2(.045,.022),slant,.020)*(.40+.30*sin(t*2.1+5.));
+  vec3 s=streak(p,axis*.44+vec2(.02,.05),vec2(.070,.013),slant,.046)*(.62+.12*sin(t*3.1));
+  s+=streak(p,axis*.52+vec2(-.05,-.01),vec2(.095,.019),slant,.064)*(.68+.12*sin(t*2.3+1.));
+  s+=streak(p,axis*.60+vec2(.04,.03),vec2(.048,.010),slant,.034)*(.50+.12*sin(t*3.7+2.));
+  s+=streak(p,-axis*.50+vec2(.06,.02),vec2(.080,.015),slant,.052)*(.42+.10*sin(t*2.7+4.));
+  s+=streak(p,-axis*.66,vec2(.045,.022),slant,.020)*(.30+.08*sin(t*2.1+5.));
 
   vec2 rim=p-vec2(-uSide*.06,-.12);
   float ang=atan(rim.y,rim.x)-(1.75+.18*sin(t));
   /* the rim of the glass: warm where the light hits it, barely split at its edges */
   vec3 arc=(vec3(length(rim))-vec3(.622,.618,.613))/vec3(.0075,.0065,.0075);
-  s+=exp(-arc*arc)*vec3(1.,.80,.62)*pow(max(cos(ang),0.),4.)*.62;
+  s+=exp(-arc*arc)*vec3(1.,.80,.62)*pow(max(cos(ang),0.),4.)*.44;
 
   float near=smoothstep(.95,.12,d);
-  s+=(sparkle(p+.3,8.,1.)+sparkle(p*1.02,15.,5.)*.75)*near;
+  s+=sparkle(p+.3)*near;
   s*=uFocus*mix(clear,1.,.12);
 
   /* on paper, colour is what glass takes away; on black, it is what it adds */

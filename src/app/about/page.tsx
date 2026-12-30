@@ -23,7 +23,7 @@ export default function AboutPage() {
     <>
       <div data-spectral>
         <section className={styles.opening}>
-          <Light shape="mark" clears="copy" />
+          <Light shape="mark" />
           <div className={styles.copy} data-copy>
             <h1 className={`jd-display jd-focus ${styles.name}`}>jordi dimas</h1>
             <p className={styles.lead}>

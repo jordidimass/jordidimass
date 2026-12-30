@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMotionContext } from "@/components/MotionProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { useEdition } from "@/hooks/useEdition";
@@ -11,26 +11,15 @@ import styles from "./light.module.css";
 const BESIDE = 1024;
 const NAV = 72;
 
-type Props = {
-  shape: Shape;
-  /**
-   * What the light makes room for. "copy" measures the [data-copy] block next to
-   * it; "column" keeps the whole left column clear, for pages that scroll past.
-   */
-  clears: "copy" | "column";
-  /** Lets a parent steer the light as the page scrolls. */
-  fieldRef?: RefObject<LightField | null>;
-};
-
-/** Fills its positioned parent. Renders nothing in the legacy edition. */
-export default function Light(props: Props) {
-  return useEdition() === "spectral" ? <Lit {...props} /> : null;
+/** Fills its positioned parent, clear of the [data-copy] block next to it. Renders nothing in the legacy edition. */
+export default function Light({ shape }: { shape: Shape }) {
+  return useEdition() === "spectral" ? <Lit shape={shape} /> : null;
 }
 
-function compose(root: HTMLElement, clears: Props["clears"]): Omit<Scene, "shape" | "focus" | "dark" | "moving"> {
+function compose(root: HTMLElement): Omit<Scene, "shape" | "dark" | "moving"> {
   const width = root.offsetWidth;
   const height = root.offsetHeight;
-  const copy = clears === "copy" ? root.parentElement?.querySelector<HTMLElement>("[data-copy]") : null;
+  const copy = root.parentElement?.querySelector<HTMLElement>("[data-copy]");
 
   if (width >= BESIDE) {
     return {
@@ -53,7 +42,7 @@ function compose(root: HTMLElement, clears: Props["clears"]): Omit<Scene, "shape
   };
 }
 
-function Lit({ shape, clears, fieldRef }: Props) {
+function Lit({ shape }: { shape: Shape }) {
   const { theme } = useTheme();
   const { motionEnabled } = useMotionContext();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -76,7 +65,7 @@ function Lit({ shape, clears, fieldRef }: Props) {
     let cancelled = false;
 
     const place = () => {
-      const pose = compose(root, clears);
+      const pose = compose(root);
       field.current?.set(pose);
       if (stillRef.current) stillRef.current.style.transform = `translate(${pose.x}px, ${pose.y}px)`;
     };
@@ -90,7 +79,7 @@ function Lit({ shape, clears, fieldRef }: Props) {
       if (cancelled) return;
       const created = await createLightField(
         canvas,
-        { ...compose(root, clears), ...latest.current, shape, focus: 1 },
+        { ...compose(root), ...latest.current, shape },
         () => setState("still"),
       );
       if (cancelled) {
@@ -98,12 +87,8 @@ function Lit({ shape, clears, fieldRef }: Props) {
         return;
       }
       // Theme, motion or size may have changed while the shader compiled.
-      created?.set({ ...compose(root, clears), ...latest.current });
+      created?.set({ ...compose(root), ...latest.current });
       field.current = created;
-      if (fieldRef) {
-        fieldRef.current = created;
-        window.dispatchEvent(new Event("scroll"));
-      }
       setState(created ? "live" : "still");
     };
     // Not in every Safari we support.
@@ -130,9 +115,8 @@ function Lit({ shape, clears, fieldRef }: Props) {
       document.documentElement.removeEventListener("pointerleave", onLeave);
       field.current?.dispose();
       field.current = null;
-      if (fieldRef) fieldRef.current = null;
     };
-  }, [clears, shape, fieldRef]);
+  }, [shape]);
 
   return (
     <div ref={rootRef} className={styles.light} data-light={state} aria-hidden="true">
