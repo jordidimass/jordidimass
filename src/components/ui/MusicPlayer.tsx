@@ -31,10 +31,6 @@ export type MusicPlayerProps = {
 };
 
 const SEEK_STEP_S = 5;
-/** How long a new song introduces itself before folding back into the ring. */
-const INTRODUCE_MS = 4500;
-/** Longer names than this need the smaller size to stay on two lines. */
-const LONG_NAME = 30;
 
 function fmtTime(s: number) {
   if (!Number.isFinite(s)) return "0:00";
@@ -119,8 +115,8 @@ function SeekLine({ progress, remaining, duration, seek }: Pick<MusicPlayerProps
 }
 
 /**
- * Closed, it is a glass ring in the page margin above the terminal icon.
- * Open, it is a panel on the page's right edge, beside them both.
+ * Closed, it is one line beside the terminal's button: the icon plays and
+ * pauses, the song's name opens the panel, and its underline is the progress.
  */
 export default function MusicPlayer({
   playing, trackKey, progress, remaining, duration, shuffle, loop,
@@ -130,13 +126,6 @@ export default function MusicPlayer({
   const rootRef = useRef<HTMLDivElement>(null);
   const { artist, song } = credits(trackKey);
   useScrollLock(isMobile && expanded);
-
-  const [introducing, setIntroducing] = useState(true);
-  useEffect(() => {
-    setIntroducing(true);
-    const t = setTimeout(() => setIntroducing(false), INTRODUCE_MS);
-    return () => clearTimeout(t);
-  }, [trackKey]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -177,6 +166,8 @@ export default function MusicPlayer({
         )}
       </AnimatePresence>
 
+      {!expanded && <div className={styles.falloff} aria-hidden="true" />}
+
       <div ref={rootRef} data-mobile={isMobile || undefined} className={styles.player}>
         <AnimatePresence>
           {expanded && (
@@ -199,7 +190,7 @@ export default function MusicPlayer({
                 </button>
               </header>
 
-              <p className={`jd-display ${styles.song}`} data-long={song.length > LONG_NAME || undefined}>
+              <p className={`jd-display ${styles.song}`}>
                 <span key={trackKey}>{song}</span>
               </p>
 
@@ -225,7 +216,7 @@ export default function MusicPlayer({
                 </button>
               </div>
 
-              <ul className={`jd-dim-list ${styles.list}`}>
+              <ul className={styles.list}>
                 {TRACK_ORDER.map((key) => {
                   const track = credits(key);
                   return (
@@ -242,26 +233,17 @@ export default function MusicPlayer({
           )}
         </AnimatePresence>
 
-        {!(isMobile && expanded) && (
-          <div className={styles.dock} data-introducing={(introducing && !expanded) || undefined}>
-            {!expanded && (
-              <button type="button" className={styles.label} onClick={() => onExpandedChange(true)} aria-label={`Open player: ${song} by ${artist}`}>
-                <span className="jd-display">{song}</span>
-                <span>{artist}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className={`jd-pressable ${styles.ring}`}
-              onClick={isMobile ? () => onExpandedChange(true) : togglePlay}
-              aria-label={isMobile ? "Open player" : playing ? "Pause" : "Play"}
-            >
-              <svg viewBox="0 0 36 36" aria-hidden="true">
-                <circle cx="18" cy="18" r="16.5" pathLength={100} strokeDasharray={`${Number.isFinite(progress) ? progress : 0} 100`} />
-              </svg>
+        {!expanded && (
+          <div className={styles.line}>
+            <button type="button" className={`jd-pressable ${styles.toggle}`} onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
               {playing
-                ? <Pause size={12} strokeWidth={0} fill="currentColor" />
-                : <Play size={12} strokeWidth={0} fill="currentColor" />}
+                ? <Pause size={14} strokeWidth={0} fill="currentColor" />
+                : <Play size={14} strokeWidth={0} fill="currentColor" />}
+            </button>
+            <button type="button" className={styles.name} onClick={() => onExpandedChange(true)} aria-label={`Open player: ${song} by ${artist}`}>
+              <span style={{ "--played": Number.isFinite(progress) ? progress / 100 : 0 } as React.CSSProperties}>
+                {song} <i>{artist}</i>
+              </span>
             </button>
           </div>
         )}
