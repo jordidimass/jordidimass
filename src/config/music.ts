@@ -5,7 +5,7 @@ export type TrackKey =
   | "strokes_selfless" | "swirlies_pancake" | "sun_kil_moon_ben"
   | "home_is_where_stingrays" | "drop_nineteens_kick"
   | "nala_sinephro_space_4" | "julie_aprils_bloom" | "her_new_knife_douglasland"
-  | "glitterer_again_again";
+  | "glitterer_again_again" | "stereolab_milky_night";
 
 export const TRACKS: Record<TrackKey, { src: string; title: string }> = {
   volumes_dream: {
@@ -80,11 +80,15 @@ export const TRACKS: Record<TrackKey, { src: string; title: string }> = {
     src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgZ0gI54MguDYhwk6nUj9GORd28SiAsxyzbmoM",
     title: "Glitterer - Again, Again",
   },
+  stereolab_milky_night: {
+    src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgFCMx4SAeKLNxTHyvYtGXDWwQhR8O9auSPqz3",
+    title: "Stereolab - Come And Play In The Milky Night",
+  },
 };
 
 export const TRACK_ORDER: TrackKey[] = [
   "nala_sinephro_space_4", "julie_aprils_bloom", "her_new_knife_douglasland",
-  "glitterer_again_again",
+  "glitterer_again_again", "stereolab_milky_night",
   "toro_loop", "gomez_stone_wobble", "elliott_smith_pictures",
   "title_fight_pain", "home_is_where_stingrays", "spiritbox_perfect_soul",
   "volumes_dream", "jeff_rosenstock_begged", "jj_cale_magnolia",
