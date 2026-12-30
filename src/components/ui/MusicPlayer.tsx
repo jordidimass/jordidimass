@@ -114,6 +114,25 @@ function SeekLine({ progress, remaining, duration, seek }: Pick<MusicPlayerProps
   );
 }
 
+/** Only a page that moves under the line needs to fade there; one that fits is left alone. */
+function usePageScrolls(paused: boolean) {
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    // The open sheet locks the page, which then measures as if it never scrolled.
+    if (paused) return;
+    const measure = () => setScrolls(document.documentElement.scrollHeight > window.innerHeight + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [paused]);
+  return scrolls;
+}
+
 /**
  * Closed, it is one line beside the terminal's button: the icon plays and
  * pauses, the song's name opens the panel, and its underline is the progress.
@@ -125,6 +144,7 @@ export default function MusicPlayer({
 }: MusicPlayerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { artist, song } = credits(trackKey);
+  const scrolls = usePageScrolls(expanded);
   useScrollLock(isMobile && expanded);
 
   useEffect(() => {
@@ -166,7 +186,7 @@ export default function MusicPlayer({
         )}
       </AnimatePresence>
 
-      {!expanded && <div className={styles.falloff} aria-hidden="true" />}
+      {!expanded && scrolls && <div className={styles.falloff} aria-hidden="true" />}
 
       <div ref={rootRef} data-mobile={isMobile || undefined} className={styles.player}>
         <AnimatePresence>
@@ -234,7 +254,7 @@ export default function MusicPlayer({
         </AnimatePresence>
 
         {!expanded && (
-          <div className={styles.line}>
+          <div className={styles.line} data-player-line="">
             <button type="button" className={`jd-pressable ${styles.toggle}`} onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
               {playing
                 ? <Pause size={14} strokeWidth={0} fill="currentColor" />

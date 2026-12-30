@@ -760,10 +760,6 @@ export default function FloatingTerminal() {
         const audio = audioRef.current;
         if (!audio) return "the player is not available";
         if (playing) return `already playing ${TRACKS[trackRef.current].title}`;
-        if (!musicStarted) {
-          playTrack(TRACK_ORDER[0]);
-          return `playing ${TRACKS[TRACK_ORDER[0]].title}`;
-        }
         ensureAudioSrc();
         await audio.play().then(() => setPlaying(true)).catch(() => {});
         return `playing ${TRACKS[trackRef.current].title}`;
@@ -782,7 +778,7 @@ export default function FloatingTerminal() {
     edition: { current: currentEdition, set: setEdition },
     photoSlugs: () => photoSlugsRef.current,
     postSlugs: () => postsRef.current,
-  }), [router, playing, musicStarted, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, sendMessage]);
+  }), [router, playing, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, sendMessage]);
 
   useEffect(() => {
     siteOpsRef.current = {
@@ -908,6 +904,34 @@ export default function FloatingTerminal() {
     window.addEventListener("terminal-run", handler);
     return () => window.removeEventListener("terminal-run", handler);
   }, [run]);
+
+  // ── Music from the command palette: the player answers, not the terminal ─────
+  useEffect(() => {
+    const showPlayer = () => {
+      setIsOpen(false);
+      setMusicStarted(true);
+      setPlayerExpanded(true);
+    };
+    const play = () => {
+      if (!playing) togglePlay();
+      showPlayer();
+    };
+    const skip = (dir: 1 | -1) => (musicStarted ? void switchTrack(dir) : play());
+    const handlers: Record<string, (e: Event) => void> = {
+      "music-play": play,
+      "music-pause": () => { if (playing) togglePlay(); },
+      "music-next": () => skip(1),
+      "music-prev": () => skip(-1),
+      "music-track": (e) => {
+        playTrack((e as CustomEvent<{ track: TrackKey }>).detail.track);
+        showPlayer();
+      },
+    };
+    for (const [name, handler] of Object.entries(handlers)) window.addEventListener(name, handler);
+    return () => {
+      for (const [name, handler] of Object.entries(handlers)) window.removeEventListener(name, handler);
+    };
+  }, [playing, musicStarted, togglePlay, switchTrack, playTrack]);
 
   const commandHint = (() => {
     const raw = askMode ? (input.startsWith("/") ? input.slice(1) : "") : input;
@@ -1049,8 +1073,8 @@ export default function FloatingTerminal() {
             setInstantClose(false);
             setIsOpen((o) => !o);
           }}
-          className="jd-pressable fixed bottom-6 right-6 z-50 hover:text-neutral-200 transition-colors duration-200"
-          style={{ color: "var(--color-ember)", lineHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+          className="jd-pressable jd-corner right-3.5 z-50 hover:text-neutral-200 transition-colors duration-200"
+          style={{ color: "var(--color-ember)", lineHeight: 0 }}
           aria-label="Toggle terminal"
         >
           <TerminalIcon ref={iconRef} size={22} />

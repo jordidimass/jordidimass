@@ -86,12 +86,12 @@ export default function ShortcutsHelp() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "fixed bottom-6 left-6 z-50",
+          "jd-corner left-3.5 z-50",
           // More minimal when closed.
-          !open && "h-10 w-10 flex items-center justify-center rounded-full bg-transparent border border-transparent",
+          !open && "rounded-full bg-transparent border border-transparent",
           !open && "text-brand-muted/80 hover:text-brand-white transition-colors duration-200",
           // Keep the original "designed" look when open.
-          open && "h-11 w-11 flex items-center justify-center rounded-full",
+          open && "rounded-full",
           open && "text-brand-muted hover:text-brand-white transition-colors duration-200",
           open && "bg-transparent hover:bg-glass",
           open && "border border-glass-border hover:border-glass-border",

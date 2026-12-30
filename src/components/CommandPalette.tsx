@@ -139,6 +139,28 @@ const NAV_ITEMS = [
 
 // ── Music ────────────────────────────────────────────────────────────────────
 
+const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const wordsOf = (text: string) => plain(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Every typed word has to begin a word of the item; its name counts for more than its keywords. */
+function rank(value: string, search: string, keywords: string[] = []) {
+  const typed = wordsOf(search);
+  if (!typed.length) return 1;
+  const name = wordsOf(value.replace(/^command /, ""));
+  const all = [...name, ...keywords.flatMap(wordsOf)];
+  if (!typed.every((word) => all.some((w) => w.startsWith(word)))) return 0;
+  if (typed.every((word, i) => name[i] === word)) return 1;
+  if (typed.every((word, i) => name[i]?.startsWith(word))) return 0.9;
+  return typed.every((word) => name.some((w) => w.startsWith(word))) ? 0.7 : 0.4;
+}
+
+/** cmdk sorts items but not groups, so a music action has to be put on top by hand. */
+const MUSIC_ACTIONS = ["play", "resume", "pause", "next", "previous"];
+const asksForMusic = (search: string) => {
+  const [word] = wordsOf(search);
+  return !!word && word.length > 1 && MUSIC_ACTIONS.some((action) => action.startsWith(word));
+};
+
 const TRACKS: { key: TrackKey; title: string }[] = TRACK_ORDER.map((key) => ({
   key,
   title: TRACK_DATA[key].title,
@@ -294,6 +316,8 @@ export default function CommandPalette() {
   const { motionEnabled, toggleMotion } = useMotionContext();
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  useEffect(() => { if (!open) setSearch(""); }, [open]);
   const [mounted, setMounted] = useState(false);
   const [posts, setPosts] = useState<PostMetadata[]>([]);
   const [images, setImages] = useState<GalleryImage[]>([]);
@@ -410,16 +434,68 @@ export default function CommandPalette() {
 
   if (!mounted || !open) return null;
 
+  const musicFirst = asksForMusic(search);
+  const music = (
+    <Command.Group heading="Music">
+      <Command.Item
+        value="play music"
+        keywords={["play", "resume", "music", "start", "audio"]}
+        onSelect={musicPlay}
+      >
+        <span className="jd-icon"><IconPlay /></span>
+        <span className="jd-label">Play</span>
+      </Command.Item>
+      <Command.Item
+        value="pause music"
+        keywords={["pause", "music", "stop", "audio"]}
+        onSelect={musicPause}
+      >
+        <span className="jd-icon"><IconPause /></span>
+        <span className="jd-label">Pause</span>
+      </Command.Item>
+      <Command.Item
+        value="next track"
+        keywords={["next", "skip", "track", "music"]}
+        onSelect={musicNext}
+      >
+        <span className="jd-icon"><IconSkipNext /></span>
+        <span className="jd-label">Next Track</span>
+      </Command.Item>
+      <Command.Item
+        value="previous track"
+        keywords={["prev", "previous", "back", "track", "music"]}
+        onSelect={musicPrev}
+      >
+        <span className="jd-icon"><IconSkipPrev /></span>
+        <span className="jd-label">Previous Track</span>
+      </Command.Item>
+      {TRACKS.map((t) => (
+        <Command.Item
+          key={t.key}
+          value={t.title}
+          keywords={["play", "music", "track", t.key]}
+          onSelect={() => musicTrack(t.key)}
+        >
+          <span className="jd-icon"><IconMusic /></span>
+          <span className="jd-label">{t.title}</span>
+          <span className="jd-hint">▶</span>
+        </Command.Item>
+      ))}
+    </Command.Group>
+  );
+
   const palette = (
     <div cmdk-dialog="" className="jd-cmdk-overlay" onClick={() => setOpen(false)}>
       <div className="jd-cmdk-panel" onClick={(e) => e.stopPropagation()}>
-        <Command label="Command palette">
+        <Command label="Command palette" filter={rank}>
           <div cmdk-input-wrapper="">
-            <Command.Input placeholder="Search pages, posts, links…" autoFocus />
+            <Command.Input placeholder="Search pages, posts, links…" autoFocus value={search} onValueChange={setSearch} />
           </div>
 
           <Command.List>
             <Command.Empty>No results found.</Command.Empty>
+
+            {musicFirst && music}
 
             {/* Navigation */}
             <Command.Group heading="Navigation">
@@ -459,9 +535,9 @@ export default function CommandPalette() {
               </Command.Group>
             )}
 
-            {/* Terminal commands — generated from the one registry */}
+            {/* Terminal commands — generated from the one registry. Music has its own group below. */}
             <Command.Group heading="Commands">
-              {COMMANDS.filter((c) => !c.hidden && c.group !== "ask").map((c) => (
+              {COMMANDS.filter((c) => !c.hidden && c.group !== "ask" && c.group !== "music").map((c) => (
                 <Command.Item
                   key={c.name}
                   value={`command ${c.name}`}
@@ -568,53 +644,7 @@ export default function CommandPalette() {
               </Command.Group>
             )}
 
-            {/* Music */}
-            <Command.Group heading="Music">
-              <Command.Item
-                value="play music"
-                keywords={["play", "music", "start", "audio"]}
-                onSelect={musicPlay}
-              >
-                <span className="jd-icon"><IconPlay /></span>
-                <span className="jd-label">Play</span>
-              </Command.Item>
-              <Command.Item
-                value="pause music"
-                keywords={["pause", "music", "stop", "audio"]}
-                onSelect={musicPause}
-              >
-                <span className="jd-icon"><IconPause /></span>
-                <span className="jd-label">Pause</span>
-              </Command.Item>
-              <Command.Item
-                value="next track"
-                keywords={["next", "skip", "track", "music"]}
-                onSelect={musicNext}
-              >
-                <span className="jd-icon"><IconSkipNext /></span>
-                <span className="jd-label">Next Track</span>
-              </Command.Item>
-              <Command.Item
-                value="previous track"
-                keywords={["prev", "previous", "back", "track", "music"]}
-                onSelect={musicPrev}
-              >
-                <span className="jd-icon"><IconSkipPrev /></span>
-                <span className="jd-label">Previous Track</span>
-              </Command.Item>
-              {TRACKS.map((t) => (
-                <Command.Item
-                  key={t.key}
-                  value={t.title}
-                  keywords={["play", "music", "track", t.key]}
-                  onSelect={() => musicTrack(t.key)}
-                >
-                  <span className="jd-icon"><IconMusic /></span>
-                  <span className="jd-label">{t.title}</span>
-                  <span className="jd-hint">▶</span>
-                </Command.Item>
-              ))}
-            </Command.Group>
+            {!musicFirst && music}
           </Command.List>
 
           <div className="jd-cmdk-footer">

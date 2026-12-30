@@ -14,7 +14,7 @@
 .line {
   position: absolute;
   right: 72px;
-  bottom: 13px;
+  bottom: 14px;
   display: flex;
   align-items: center;
   max-width: min(420px, calc(100vw - 160px));
@@ -27,6 +27,7 @@
 .name span {
   display: block;
   overflow: hidden;
+  margin-top: 5px;
   padding-bottom: 4px;
   background: linear-gradient(
     90deg,
@@ -44,7 +45,7 @@
   position: fixed;
   inset: auto 0 0;
   z-index: 40;
-  height: 96px;
+  height: 72px;
   pointer-events: none;
   backdrop-filter: blur(10px);
   background: linear-gradient(transparent, color-mix(in srgb, var(--color-brand-bg) 86%, transparent) 60%);
@@ -171,6 +172,7 @@
   bottom: calc(30px + env(safe-area-inset-bottom));
   max-width: calc(100vw - 164px);
 }
+@media (max-width: 768px) { .falloff { height: 96px; } }
 .player[data-mobile] .toggle { width: 44px; }
 .player[data-mobile] .panel {
   right: 0;

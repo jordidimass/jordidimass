@@ -30,13 +30,13 @@ export default function BackToTop() {
           type="button"
           onClick={scrollToTop}
           aria-label="Back to top"
-          className="jd-pressable fixed bottom-6 left-6 z-[60] flex h-10 w-10 items-center justify-center rounded-full border border-brand-muted/30 bg-brand-bg/80 backdrop-blur-sm text-brand-accent"
+          className="jd-pressable jd-corner jd-to-top left-[30px] z-[60] md:left-3.5 rounded-full border border-brand-muted/30 bg-brand-bg/80 backdrop-blur-sm text-brand-accent"
           initial={{ opacity: 0, y: 12, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.95 }}
           transition={{ duration: 0.22, ease: EASE_OUT }}
         >
-          <ArrowUp className="h-4 w-4" />
+          <ArrowUp className="h-5 w-5" strokeWidth={1.75} />
         </motion.button>
       )}
     </AnimatePresence>

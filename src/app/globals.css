@@ -72,6 +72,7 @@
   --color-brand-white: #ffffff;
   --color-hair: rgba(236, 231, 223, 0.28);
   --color-ember: #ff5a1f;
+  --color-selected: #0b0c10;
   --color-glass: rgba(255, 255, 255, 0.05);
   --color-glass-border: rgba(255, 255, 255, 0.1);
   --color-glass-hairline: rgba(255, 255, 255, 0.08);
@@ -93,6 +94,7 @@
   --color-brand-white: #0b0c10;
   --color-hair: rgba(11, 12, 16, 0.3);
   --color-ember: #d4410e;
+  --color-selected: #fff;
   --color-glass: rgba(11, 12, 16, 0.04);
   --color-glass-border: rgba(11, 12, 16, 0.14);
   --color-glass-hairline: rgba(255, 255, 255, 0.45);
@@ -339,6 +341,18 @@ html[data-edition="legacy"] [data-spectral] { display: none; }
   line-height: 0.86;
   letter-spacing: -0.035em;
 }
+
+/* Selected words are written in ember. Headline lines overlap, so a box behind
+   one would hide the next: there only the letters change. */
+html:not([data-edition="legacy"]) ::selection {
+  background: var(--color-ember);
+  color: var(--color-selected);
+}
+html:not([data-edition="legacy"]) .jd-display::selection,
+html:not([data-edition="legacy"]) .jd-display ::selection {
+  background: transparent;
+  color: var(--color-ember);
+}
 html[data-edition="legacy"] .jd-display {
   font-family: var(--font-cormorant), serif;
   color: var(--color-brand-accent);
@@ -382,6 +396,26 @@ html[data-edition="legacy"] .jd-display {
 }
 @media (min-width: 1024px) {
   .jd-page-title { font-size: min(13vw, 28svh, 220px); }
+}
+
+/* The corners: every control is a 44px target on one line, its centre as far
+   from the side as from the bottom, in the middle of the page's margin. */
+.jd-corner {
+  position: fixed;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+/* On a phone the line is the ask button's. */
+@media (max-width: 767px) {
+  .jd-corner { bottom: calc(30px + env(safe-area-inset-bottom)); }
+}
+/* With a margin to stand in, the arrow needs no plate behind it. */
+@media (min-width: 1024px) {
+  html:not([data-edition="legacy"]) .jd-to-top { border-color: transparent; background: none; backdrop-filter: none; }
 }
 
 /* No bar: the page just falls out of focus as it goes under the links. */
