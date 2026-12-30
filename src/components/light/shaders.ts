@@ -106,15 +106,19 @@ vec4 glass(float along,float u,float turn){
   return vec4(light,body);
 }
 
-/* a few four-point glints that hold still and slowly breathe */
-vec3 sparkle(vec2 p){
+/* a few dark stars: a hole, the dusk around it, and the thin light bent past its edge */
+vec4 darkStar(vec2 p){
   vec2 g=p*7.,i=floor(g);
   float h=hash(i+1.);
-  if(h<.88)return vec3(0.);
+  if(h<.88)return vec4(0.);
   vec2 f=fract(g)-.5-(vec2(hash(i+4.),hash(i+8.))-.5)*.55;
-  float s=exp(-abs(f.x)*34.)*exp(-abs(f.y)*9.)+exp(-abs(f.y)*34.)*exp(-abs(f.x)*9.)+exp(-dot(f,f)*320.);
-  vec3 tint=mix(vec3(1.,.62,.30),vec3(.45,.78,1.),hash(i+12.));
-  return mix(tint,vec3(1.),smoothstep(.35,1.1,s))*s*(.42+.16*sin(uTime*.00012+h*61.));
+  float r=length(f),px=7./uUnit,size=mix(.040,.078,hash(i+15.));
+  float hole=smoothstep(size+px,size-px,r);
+  float dusk=exp(-max(r-size,0.)*17.)*smoothstep(.42,.2,r)*(.52+.10*sin(uTime*.00012+h*61.));
+  float ring=(r-size-px)/max(size*.13,px*.8);
+  float turn=.5+.5*cos(atan(f.y,f.x)-h*61.);
+  vec3 tint=mix(vec3(1.,.46,.20),vec3(.42,.40,.85),hash(i+12.));
+  return vec4(tint*exp(-ring*ring)*(.06+.34*turn*turn),max(hole,dusk));
 }
 
 void main(){
@@ -207,7 +211,8 @@ void main(){
   vec3 paper=mix(col*(1.-solid*.10),glassy.rgb/max(caught,.001)*.52,clamp(caught*.72,0.,.72));
   col=mix(paper,night,uDark);
 
-  col+=sparkle(p+.3)*smoothstep(.95,.12,d)*uFocus*mix(clear,1.,.12)*mix(.6,.95,uDark);
+  vec4 star=darkStar(p+.3)*max(smoothstep(.54,.46,d),smoothstep(.7,.85,dusk))*uFocus*clear*sky;
+  col=mix(col,vec3(.018,.016,.024),star.a)+star.rgb;
 
   col+=(hash(px+.5)-.5)*mix(.062,.05,uDark);
   gl_FragColor=vec4(col,1.);
