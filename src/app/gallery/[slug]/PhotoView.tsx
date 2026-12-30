@@ -18,14 +18,14 @@ export default function PhotoView({ image, alt, first }: { image: GalleryImage; 
       width={width}
       height={height}
       quality={92}
-      sizes={`(max-width: 767px) min(calc(100vw - 40px), calc((100vh - 280px) * ${ratio})), min(1440px, 92vw, calc((100vh - 200px) * ${ratio}))`}
+      sizes={`(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) min(calc(100vw - 48px), calc((100vh - 240px) * ${ratio})), min(calc(100vw - 144px), calc((100vh - 146px) * ${ratio}))`}
       priority
       fetchPriority="high"
       placeholder={image.blurDataURL ? "blur" : "empty"}
       blurDataURL={image.blurDataURL}
       style={{ "--ratio": ratio } as CSSProperties}
-      // Sized from its proportions, so its place is kept before it arrives.
-      className="h-auto w-[min(1440px,calc(100vw-2.5rem),calc((100dvh-17.5rem)*var(--ratio)))] rounded-[4px] sm:w-[min(1440px,calc(100vw-4rem),calc((100dvh-17.5rem)*var(--ratio)))] md:w-[min(1440px,calc(100vw-4rem),calc((100dvh-12.5rem)*var(--ratio)))]"
+      // Sized in globals.css from its proportions, so its place is kept before it arrives.
+      className="jd-photo-image"
     />
   );
 }

@@ -33,10 +33,10 @@ export default function DownloadButton({ url, filename }: Props) {
       type="button"
       onClick={handleDownload}
       disabled={loading}
-      className="jd-pressable text-brand-muted transition-colors duration-150 ease-out hover:text-brand-accent disabled:opacity-40"
+      className="jd-pressable jd-photo-save text-brand-muted transition-colors duration-150 ease-out hover:text-brand-accent disabled:opacity-40"
       aria-label="download image"
     >
-      <DownloadIcon size={18} />
+      <DownloadIcon size={20} />
     </button>
   );
 }

@@ -105,10 +105,12 @@ export default function Navbar() {
                 <Link
                   key={item.name}
                   href={item.href}
-                  aria-current={pathname === item.href ? 'page' : undefined}
+                  aria-current={pathname === item.href ? 'page' : pathname?.startsWith(`${item.href}/`) ? 'true' : undefined}
                   className="jd-nav-link text-brand-accent hover:text-brand-white px-3 py-2 rounded-md text-2xl font-medium font-serif"
                 >
-                  {item.name}
+                  <span className="jd-roll">
+                    <span data-label={item.name}>{item.name}</span>
+                  </span>
                 </Link>
               ))}
             </div>
