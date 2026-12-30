@@ -21,6 +21,13 @@ const SUGGESTIONS = [
 const textOf = (m: UIMessage) =>
   m.parts.filter(isTextUIPart).map((p) => p.text).join("");
 
+export function isWaiting(m: UIMessage | undefined): boolean {
+  const end = m?.parts.filter((p) => isStaticToolUIPart(p) || (isTextUIPart(p) && p.text)).at(-1);
+  if (!end) return true;
+  if (!isStaticToolUIPart(end)) return false;
+  return end.state === "output-available" || end.state === "output-error" || end.state === "output-denied";
+}
+
 const toolsOf = (m: UIMessage) => m.parts.filter(isStaticToolUIPart);
 
 /** One legible line per tool call, from the argument that matters. */
@@ -31,6 +38,7 @@ function describeTool(part: ToolUIPart): string {
   if (name === "readPost") return `read ${input.slug ?? "post"}`;
   if (name === "nowPlaying") return "checking last.fm";
   if (name === "topMusic") return `top ${input.kind ?? "artists"}`;
+  if (name === "readPage") return "reading this page";
   if (name === "runCommand") return String(input.command ?? "command");
   if (name === "searchPosts") return `search "${input.query ?? ""}"`;
   if (name === "openExternal") return `open ${input.label ?? input.url ?? "link"}`;
@@ -359,7 +367,9 @@ function ToolStep({
 }) {
   const pending = part.state === "input-streaming" || part.state === "input-available";
   const failed = part.state === "output-error";
-  const frame = useSpinner(pending, motionEnabled);
+  const legacy = useEdition() === "legacy";
+  const frame = useSpinner(pending && legacy, motionEnabled);
+  if (pending && !legacy) return <Working label={describeTool(part)} motionEnabled={motionEnabled} />;
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -373,6 +383,30 @@ function ToolStep({
       </span>
       <span className={pending ? "jd-ask-shimmer" : undefined}>{describeTool(part)}</span>
     </motion.div>
+  );
+}
+
+function Working({ label, motionEnabled }: { label: string; motionEnabled: boolean }) {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setFrame((f) => (f + 1) % SPINNER.length), motionEnabled ? 90 : 260);
+    return () => clearInterval(id);
+  }, [motionEnabled]);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="flex gap-2 leading-5" style={{ fontSize: TEXT }}>
+      <span aria-hidden style={{ color: C.accent, width: 10, flexShrink: 0 }}>{SPINNER[frame]}</span>
+      <span className="jd-think" role="status" aria-label={label}>
+        {[...label].map((letter, i) => (
+          <span key={i} aria-hidden style={{ "--i": i } as React.CSSProperties}>{letter}</span>
+        ))}
+      </span>
+      {seconds > 1 && <span aria-hidden style={{ color: C.muted, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{seconds}s</span>}
+    </div>
   );
 }
 
@@ -544,7 +578,9 @@ export function ThinkingRow({
   motionEnabled: boolean;
   withLabel: boolean;
 }) {
-  const frame = useSpinner(true, motionEnabled);
+  const legacy = useEdition() === "legacy";
+  const frame = useSpinner(legacy, motionEnabled);
+  if (!legacy) return <Working label="thinking" motionEnabled={motionEnabled} />;
   return (
     <motion.div
       key="thinking"
@@ -678,8 +714,10 @@ export default function AskSurface({
   // Once a tool step is on screen it is the progress indicator; two spinners
   // running at once reads as two things happening.
   const awaitingApproval = lastTools.some((t) => t.state === "approval-requested");
-  const showThinking =
-    busy && !awaitingApproval && (!lastIsAssistant || (lastText.length === 0 && lastTools.length === 0));
+  const legacy = useEdition() === "legacy";
+  const showThinking = busy && !awaitingApproval && (!lastIsAssistant || (legacy
+    ? lastText.length === 0 && lastTools.length === 0
+    : isWaiting(last)));
 
   useEffect(() => {
     const el = scrollRef.current;

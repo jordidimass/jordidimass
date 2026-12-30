@@ -2,12 +2,13 @@ import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
 import { profileData } from "@/config/profile";
 import { PROJECTS } from "@/config/craft";
 import type { Edition } from "@/lib/edition";
+import { pressOnPage } from "@/lib/pageControls";
 
 export type CommandGroup = "ask" | "navigate" | "music" | "site" | "info";
 
 export type OutputLine =
   | { kind: "text"; text: string; dim?: boolean }
-  | { kind: "link"; label: string; href: string; external?: boolean }
+  | { kind: "link"; label: string; href: string; external?: boolean; note?: string }
   | { kind: "action"; label: string; command: string };
 
 export type ArgSpec = {
@@ -34,7 +35,12 @@ export type CommandContext = {
     select: (key: TrackKey) => string;
     current: () => TrackKey;
     playing: () => boolean;
+    seek: (move: (now: number) => number) => string;
+    shuffle: { on: () => boolean; set: (on: boolean) => void };
+    loop: { on: () => boolean; set: (on: boolean) => void };
+    show: (state: "open" | "hide" | "close") => void;
   };
+  theme: { current: () => "light" | "dark"; set: (theme: "light" | "dark") => void };
   motion: { enabled: () => boolean; toggle: () => void };
   edition: { current: () => Edition; set: (edition: Edition) => void };
   photoSlugs: () => string[];
@@ -53,7 +59,29 @@ export type Command = {
 };
 
 const text = (t: string, dim = false): OutputLine => ({ kind: "text", text: t, dim });
-const link = (label: string, href: string, external = false): OutputLine => ({ kind: "link", label, href, external });
+const link = (label: string, href: string, external = false, note?: string): OutputLine => ({ kind: "link", label, href, external, note });
+
+const said = (ctx: CommandContext, msg: string) => {
+  ctx.print([text(msg, true)]);
+  return msg;
+};
+
+const slugged = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function onOff(value: string | undefined, now: boolean): boolean {
+  if (!value) return !now;
+  if (value === "on") return true;
+  if (value === "off") return false;
+  throw new Error("expected on or off");
+}
+
+const ON_OFF: ArgSpec[] = [{ name: "on|off", describe: "on or off", complete: () => ["on", "off"] }];
+
+function choice(value: string | undefined, options: string[], fallback: string): string {
+  const picked = value?.toLowerCase() || fallback;
+  if (!options.includes(picked)) throw new Error(`expected ${options.join(", ")}`);
+  return picked;
+}
 
 function findTrack(query: string): TrackKey | null {
   const q = query.trim().toLowerCase();
@@ -111,8 +139,9 @@ export const COMMANDS: Command[] = [
         text("  ?                 shortcuts panel"),
         text(""),
         text("terminal:", true),
-        text("  Tab               complete command or argument"),
-        text("  ↑ ↓               command history"),
+        text("  Tab               suggestions, or complete what you typed"),
+        text("  ↑ ↓               choose from a list of links, or command history"),
+        text("  Enter             run, or open what is chosen"),
         text("  Cmd/Ctrl K        clear"),
         text("  Esc               leave ask mode, then close"),
         text("  / + command       run any of these without leaving ask mode"),
@@ -153,7 +182,7 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "pages",
-    summary: "show all site pages",
+    summary: "pick a page",
     group: "navigate",
     aliases: ["ls"],
     aiExposed: true,
@@ -171,16 +200,18 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "open",
-    summary: "open a page, post or photo",
+    summary: "open a page, post, project or photo",
     group: "navigate",
     aliases: ["cd"],
     args: [
       {
         name: "target",
         required: true,
-        describe: "page name, post slug or photo slug",
+        rest: true,
+        describe: "page, post, project or photo",
         complete: (ctx) => [
           "home", "blog", "gallery", "craft", "about", "matrix",
+          ...PROJECTS.map((p) => p.slug),
           ...ctx.postSlugs().map((p) => p.slug),
           ...ctx.photoSlugs(),
         ],
@@ -195,20 +226,22 @@ export const COMMANDS: Command[] = [
         craft: "/craft", about: "/about", matrix: "/matrix",
       };
       if (pages[target]) { ctx.navigate(pages[target]); return `opened ${pages[target]}`; }
-      if (ctx.postSlugs().some((p) => p.slug === target)) {
-        ctx.navigate(`/posts/${target}`);
-        return `opened /posts/${target}`;
-      }
-      if (ctx.photoSlugs().includes(target)) {
-        ctx.navigate(`/gallery/${target}`);
-        return `opened /gallery/${target}`;
-      }
-      throw new Error(`nothing called "${target}". try: pages, or a post/photo slug`);
+      const wanted = slugged(args.join(" "));
+      const places = [
+        ...PROJECTS.map((p) => ({ names: [p.slug, slugged(p.name)], path: `/craft#${p.slug}` })),
+        ...ctx.postSlugs().map((p) => ({ names: [p.slug, slugged(p.title)], path: `/posts/${p.slug}` })),
+        ...ctx.photoSlugs().map((slug) => ({ names: [slug], path: `/gallery/${slug}` })),
+      ];
+      const close = wanted ? places.filter((p) => p.names.some((n) => n.includes(wanted))) : [];
+      const found = places.find((p) => p.names.includes(wanted)) ?? (close.length === 1 ? close[0] : null);
+      if (found) { ctx.navigate(found.path); return `opened ${found.path}`; }
+      if (close.length) throw new Error(`which one? ${close.slice(0, 6).map((p) => p.names[0]).join(", ")}`);
+      throw new Error(`nothing called "${args.join(" ")}". try: pages, posts, projects`);
     },
   },
   {
     name: "posts",
-    summary: "list blog posts",
+    summary: "pick something to read",
     group: "info",
     aiExposed: true,
     run: (ctx) => {
@@ -223,14 +256,15 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "projects",
-    summary: "things i've built, or had a hand in",
+    summary: "pick one of my projects and open it",
     group: "info",
     aliases: ["craft"],
     aiExposed: true,
     run: (ctx) => {
+      const widest = Math.max(...PROJECTS.map((p) => p.name.length));
       ctx.print([
         text("projects:", true),
-        ...PROJECTS.map((p) => link(`  ${p.name}`, `/craft#${p.slug}`)),
+        ...PROJECTS.map((p) => link(`  ${p.name}`, `/craft#${p.slug}`, false, p.kind.padStart(p.kind.length + widest - p.name.length + 3))),
       ]);
       return PROJECTS.map((p) => p.name).join(", ");
     },
@@ -324,6 +358,56 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "seek",
+    summary: "jump within the track",
+    group: "music",
+    args: [{ name: "time", required: true, describe: "a time like 1:30, or +15 and -15 seconds", complete: () => ["+15", "-15", "0:00"] }],
+    aiExposed: true,
+    run: (ctx, args) => {
+      const match = args[0].match(/^([+-]?)(?:(\d+):)?(\d+)$/);
+      if (!match) throw new Error("expected a time like 1:30, +15 or -15");
+      const seconds = Number(match[2] ?? 0) * 60 + Number(match[3]);
+      const sign = match[1];
+      return said(ctx, ctx.music.seek((now) => (sign === "+" ? now + seconds : sign === "-" ? now - seconds : seconds)));
+    },
+  },
+  {
+    name: "shuffle",
+    summary: "play in random order, on or off",
+    group: "music",
+    args: ON_OFF,
+    aiExposed: true,
+    run: (ctx, args) => {
+      const next = onOff(args[0], ctx.music.shuffle.on());
+      ctx.music.shuffle.set(next);
+      return said(ctx, `shuffle ${next ? "on" : "off"}`);
+    },
+  },
+  {
+    name: "loop",
+    summary: "repeat the playlist, on or off",
+    group: "music",
+    args: ON_OFF,
+    aiExposed: true,
+    run: (ctx, args) => {
+      const next = onOff(args[0], ctx.music.loop.on());
+      ctx.music.loop.set(next);
+      return said(ctx, `loop ${next ? "on" : "off"}`);
+    },
+  },
+  {
+    name: "player",
+    summary: "open, hide or close the music player",
+    group: "music",
+    args: [{ name: "open|hide|close", describe: "open, hide or close", complete: () => ["open", "hide", "close"] }],
+    aiExposed: true,
+    run: (ctx, args) => {
+      const state = choice(args[0], ["open", "hide", "close"], "open") as "open" | "hide" | "close";
+      ctx.music.show(state);
+      return said(ctx, { open: "player open", hide: "player hidden", close: "player closed" }[state]);
+    },
+  },
+  {
     name: "tracks",
     summary: "list the playlist",
     group: "music",
@@ -341,14 +425,61 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "animation",
-    summary: "toggle animations on/off",
+    summary: "turn animations on or off",
     group: "site",
+    args: ON_OFF,
+    aiExposed: true,
+    run: (ctx, args) => {
+      const next = onOff(args[0], ctx.motion.enabled());
+      if (next !== ctx.motion.enabled()) ctx.motion.toggle();
+      return said(ctx, `animations ${next ? "on" : "off"}`);
+    },
+  },
+  {
+    name: "theme",
+    summary: "switch between dark and light",
+    group: "site",
+    args: [{ name: "dark|light", describe: "dark or light", complete: (ctx) => (ctx.theme.current() === "dark" ? ["light", "dark"] : ["dark", "light"]) }],
+    aiExposed: true,
+    run: (ctx, args) => {
+      const other = ctx.theme.current() === "dark" ? "light" : "dark";
+      const next = choice(args[0], ["dark", "light"], other) as "dark" | "light";
+      ctx.theme.set(next);
+      return said(ctx, `${next} mode`);
+    },
+  },
+  {
+    name: "back",
+    summary: "return to the previous page",
+    group: "navigate",
     aiExposed: true,
     run: (ctx) => {
-      ctx.motion.toggle();
-      const next = !ctx.motion.enabled();
-      ctx.print([text(`animations ${next ? "on" : "off"}`, true)]);
-      return `animations ${next ? "on" : "off"}`;
+      window.history.back();
+      return said(ctx, "went back");
+    },
+  },
+  {
+    name: "photo",
+    summary: "step through photographs, or save one",
+    group: "navigate",
+    args: [{ name: "next|prev|random|download", describe: "next, prev, random or download", complete: () => ["next", "prev", "random", "download"] }],
+    aiExposed: true,
+    run: (ctx, args) => {
+      const action = choice(args[0], ["next", "prev", "random", "download"], "random");
+      const slugs = ctx.photoSlugs();
+      if (action === "random") {
+        if (!slugs.length) throw new Error("the photographs are still loading");
+        const slug = slugs[Math.floor(Math.random() * slugs.length)];
+        ctx.navigate(`/gallery/${slug}`);
+        return said(ctx, `opened /gallery/${slug}`);
+      }
+      const labels = {
+        next: ["next photograph", "next"],
+        prev: ["prev photograph", "previous photograph", "previous"],
+        download: ["download image", "download"],
+      }[action as "next" | "prev" | "download"];
+      if (!labels.some(pressOnPage)) throw new Error("open a photograph first. try: photo random");
+      return said(ctx, action === "download" ? "saving the photograph" : `${action} photograph`);
     },
   },
   {
@@ -369,8 +500,12 @@ export const COMMANDS: Command[] = [
     group: "site",
     aiExposed: false,
     hidden: true,
-    run: (ctx) => {
-      const leaving = ctx.edition.current() === "legacy";
+    args: ON_OFF,
+    run: (ctx, args) => {
+      const now = ctx.edition.current() === "legacy";
+      const next = onOff(args[0]?.toLowerCase(), now);
+      if (next === now) return said(ctx, now ? "already on the legacy edition" : "already on the current edition");
+      const leaving = !next;
       ctx.edition.set(leaving ? "spectral" : "legacy");
       ctx.navigate("/");
       const msg = leaving ? "back to the light" : 'legacy edition. type "legacy" again to leave';
@@ -389,7 +524,7 @@ export const COMMANDS: Command[] = [
     name: "exit",
     summary: "close terminal",
     group: "site",
-    aiExposed: false,
+    aiExposed: true,
     run: (ctx) => {
       ctx.print([text("closing terminal...", true)]);
       setTimeout(() => ctx.closeTerminal(), 600);

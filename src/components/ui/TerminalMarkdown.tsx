@@ -3,6 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { isRenderableHref } from "@/lib/siteRoutes";
+import { go } from "@/lib/go";
 import { C, TEXT } from "./vesper";
 
 type Router = ReturnType<typeof useRouter>;
@@ -27,7 +28,7 @@ function Link({ label, href, router }: { label: string; href: string; router: Ro
       href={href}
       target={external ? "_blank" : "_self"}
       rel={external ? "noopener noreferrer" : undefined}
-      onClick={external ? undefined : (e) => { e.preventDefault(); router.push(href); }}
+      onClick={external ? undefined : (e) => { e.preventDefault(); go(router, href); }}
       style={{ color: C.link }}
       className="jd-term-link hover:underline hover:opacity-75 transition-opacity duration-150 cursor-pointer"
     >

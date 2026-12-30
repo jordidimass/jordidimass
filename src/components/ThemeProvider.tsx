@@ -7,11 +7,13 @@ export type Theme = 'light' | 'dark';
 interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
+  chooseTheme: (theme: Theme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'dark',
   toggleTheme: () => {},
+  chooseTheme: () => {},
 });
 
 export function useTheme() {
@@ -46,17 +48,15 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((prev) => {
-      const next: Theme = prev === 'light' ? 'dark' : 'light';
-      localStorage.setItem('jd-theme', next);
-      applyTheme(next);
-      return next;
-    });
+  const chooseTheme = (next: Theme) => {
+    localStorage.setItem('jd-theme', next);
+    applyTheme(next);
+    setTheme(next);
   };
+  const toggleTheme = () => chooseTheme(readTheme() === 'light' ? 'dark' : 'light');
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, toggleTheme, chooseTheme }}>
       {children}
     </ThemeContext.Provider>
   );

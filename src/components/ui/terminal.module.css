@@ -87,8 +87,20 @@
 
 .foot { display: flex; flex: none; gap: 18px; padding: 8px 18px 11px; border-top: 1px solid var(--line); color: var(--color-brand-muted); font-size: 12px; }
 .foot p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.foot p[data-tips] { text-overflow: clip; }
+.foot p > span { margin-right: 18px; }
+.foot p > span[data-on] { color: var(--color-brand-text); }
 .foot .word { padding: 0; }
-.resize { position: absolute; inset: 0 auto auto 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; }
+.grip { position: absolute; touch-action: none; }
+.grip[data-edge="n"], .grip[data-edge="s"] { inset-inline: 12px; height: 10px; cursor: ns-resize; }
+.grip[data-edge="e"], .grip[data-edge="w"] { inset-block: 12px; width: 10px; cursor: ew-resize; }
+.grip:is([data-edge="ne"], [data-edge="se"], [data-edge="sw"], [data-edge="nw"]) { width: 18px; height: 18px; }
+.grip:is([data-edge="nw"], [data-edge="se"]) { cursor: nwse-resize; }
+.grip:is([data-edge="ne"], [data-edge="sw"]) { cursor: nesw-resize; }
+.grip[data-edge^="n"] { top: -6px; }
+.grip[data-edge^="s"] { bottom: -6px; }
+.grip[data-edge$="e"] { right: -6px; }
+.grip[data-edge$="w"] { left: -6px; }
 
 @media (hover: hover) and (pointer: fine) {
   .word:hover { color: var(--color-brand-text); }

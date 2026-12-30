@@ -16,8 +16,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://www.jordidimass.com/about" },
 };
 
-const TOOLKIT = ["typescript", "rust", "react", "next.js", "node.js", "aws", "gcp", "shadcn/ui", "git"];
-
 export default function AboutPage() {
   return (
     <>
@@ -26,27 +24,20 @@ export default function AboutPage() {
           <Light shape="mark" />
           <div className={styles.copy} data-copy>
             <h1 className={`jd-display jd-focus ${styles.name}`}>jordi dimas</h1>
-            <p className={styles.lead}>
-              software developer with a deep fascination for physics, systems theory, and the
-              intricate world of computer science.
-            </p>
+            <p className={styles.lead}>{profileData.lead}</p>
             <RelicLink href={profileData.meeting} seed={0.37}>book a meeting</RelicLink>
           </div>
         </section>
 
         <section className={styles.row}>
           <h2>philosophy</h2>
-          <p className={styles.statement}>
-            i believe in the power of continuous learning and the beauty of elegant solutions. every
-            line of code is an opportunity to create something meaningful, and every project is a
-            chance to push the boundaries of what&apos;s possible.
-          </p>
+          <p className={styles.statement}>{profileData.philosophy}</p>
         </section>
 
         <section className={styles.row}>
           <h2>toolkit</h2>
           <ul className={styles.toolkit}>
-            {TOOLKIT.map((tool) => (
+            {profileData.toolkit.map((tool) => (
               <li key={tool}>{tool}</li>
             ))}
           </ul>
