@@ -6,7 +6,6 @@ import {
   DefaultChatTransport,
   lastAssistantMessageIsCompleteWithToolCalls,
   lastAssistantMessageIsCompleteWithApprovalResponses,
-  isStaticToolUIPart,
   isTextUIPart,
   type UIMessage,
 } from "ai";
@@ -15,7 +14,7 @@ import { X, SkipBack, SkipForward, Pause, ChevronDown } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { TerminalIcon, type TerminalIconHandle } from "./TerminalIcon";
-import AskSurface, { AssistantTurn, ThinkingRow, isWaiting } from "./AskSurface";
+import AskSurface, { AssistantTurn, ThinkingRow, isWaiting, toolsOf } from "./AskSurface";
 import MobileAskDock from "./MobileAskDock";
 import MusicLine from "./MusicLine";
 import TerminalWindow, { TERMINAL_BOX, type TerminalBlock } from "./TerminalWindow";
@@ -31,6 +30,7 @@ import { slugFromKey } from "@/lib/gallery";
 import { go } from "@/lib/go";
 import { readPage } from "@/lib/pageControls";
 import { execute, completionsFor, lookup, signature, type CommandContext, type OutputLine } from "@/lib/commands";
+import { track, trackOut } from "@/lib/track";
 import { suggest } from "@/lib/suggestions";
 import { EASE_OUT } from "@/lib/motion";
 import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
@@ -582,9 +582,11 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
   });
 
   const asked = useRef(0);
+  const noted = useRef(new Set<string>());
   const askQuestion = useCallback((question: string) => {
     const turn = asked.current++;
     setLines((prev) => [...prev, mkQuestion(question, turn)]);
+    track("ask", { turn: turn + 1 });
     void sendMessage({ text: question });
   }, [sendMessage]);
 
@@ -838,7 +840,10 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
 
   const commandCtx = useCallback((quiet = false): CommandContext => ({
     navigate: (path) => go(router, path),
-    openExternal: (url) => window.open(url, "_blank", "noopener,noreferrer"),
+    openExternal: (url) => {
+      trackOut(url, "terminal");
+      window.open(url, "_blank", "noopener,noreferrer");
+    },
     print: (out) => { if (!quiet || out.length > 1) setLines((prev) => [...prev, ...out.map(toLine)]); },
     clear: () => setLines([]),
     closeTerminal: () => setIsOpen(false),
@@ -890,6 +895,31 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
     postSlugs: () => postsRef.current,
   }), [router, playing, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, askQuestion, theme, chooseTheme, shuffle, loop, closePlayer, expandPlayer]);
 
+  const noteCommand = useCallback((line: string, by: "typed" | "ask") => {
+    const [name, ...rest] = line.trim().toLowerCase().split(/\s+/);
+    const command = lookup(name);
+    if (!command) {
+      track("command", { command: "not found", tried: name.slice(0, 20), by });
+      return;
+    }
+    const given = rest.join(" ");
+    const known = completionsFor(`${name} ${given}`, commandCtx()).some((v) => v.toLowerCase() === given);
+    track("command", { command: command.name, by, ...(given && { with: known ? given : "other" }) });
+  }, [commandCtx]);
+
+  useEffect(() => {
+    for (const part of messages.at(-1)?.parts ?? []) {
+      if (part.type !== "tool-noteMissing" || !("input" in part) || part.state !== "output-available") continue;
+      if (noted.current.has(part.toolCallId)) continue;
+      noted.current.add(part.toolCallId);
+      const topic = String((part.input as { topic?: string })?.topic ?? "").toLowerCase().replace(/[^a-z ]/g, "").trim();
+      if (topic) track("missing", { topic: topic.split(/\s+/).slice(0, 3).join(" ").slice(0, 40) });
+    }
+  }, [messages]);
+
+  useEffect(() => { if (isOpen) track("terminal"); }, [isOpen]);
+  useEffect(() => { if (playerExpanded) track("player"); }, [playerExpanded]);
+
   useEffect(() => {
     siteOpsRef.current = {
       navigate: (path) => {
@@ -901,6 +931,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
       runCommand: async (command) => {
         const within = !legacy && !isMobile;
         if (!within) setLines((prev) => [...prev, mkPrompt(command, true)]);
+        noteCommand(command, "ask");
         let listed = false;
         const ctx = commandCtx(within);
         const result = await execute(command, {
@@ -911,11 +942,12 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
       },
       openExternal: ({ url, label }) => {
         if (!/^https:\/\//i.test(url)) return `refused: "${url}" is not an https link`;
+        trackOut(url, "ask");
         window.open(url, "_blank", "noopener,noreferrer");
         return `opened ${label}`;
       },
     };
-  }, [router, commandCtx, legacy, isMobile]);
+  }, [router, commandCtx, legacy, isMobile, noteCommand]);
 
   // ── Command processor ─────────────────────────────────────────────────────────
   const run = useCallback(async (raw: string) => {
@@ -932,6 +964,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
     setLines((prev) => [...prev, mkPrompt(line)]);
 
     for (const step of line.split("&&").map((p) => p.trim()).filter(Boolean)) {
+      noteCommand(step, "typed");
       try {
         const said = await execute(step, commandCtx());
         if (!legacy && /^(open|cd)\b/i.test(step)) setLines((prev) => [...prev, mkLine(said, true)]);
@@ -940,7 +973,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
         return;
       }
     }
-  }, [commandCtx, legacy, askQuestion]);
+  }, [commandCtx, legacy, askQuestion, noteCommand]);
 
   // ── Submit ────────────────────────────────────────────────────────────────────
   // In ask mode a bare line is a question. A leading "/" escapes back to the
@@ -977,6 +1010,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
   const openPicked = () => {
     const line = choices[picked];
     if (line.external) {
+      trackOut(line.href, "terminal");
       window.open(line.href, "_blank", "noopener,noreferrer");
       return;
     }
@@ -1018,9 +1052,12 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
       return;
     }
     if (!legacy && e.key === "Tab") return;
+    const suggested = askMode && !slash ? "a question" : typed.trim().split(/\s+/)[0]?.toLowerCase();
+    if (cycle && e.key === "Enter" && suggested) track("suggestion", { picked: suggested === "a question" ? suggested : lookup(suggested)?.name ?? "a command", how: "tab" });
     if (e.key !== "Shift") setCycle(null);
     if (ghost && atEnd && e.key === "ArrowRight") {
       e.preventDefault();
+      track("suggestion", { picked: lookup(suggested ?? "")?.name ?? "a command", how: "completed" });
       setInput(input + ghost);
       setCompletions([]);
       return;
@@ -1249,7 +1286,7 @@ export default function FloatingTerminal({ audioRef, openPlayer, openTerminal, o
             <AssistantTurn
               key={m.id}
               text={m.parts.filter(isTextUIPart).map((p) => p.text).join("")}
-              tools={m.parts.filter(isStaticToolUIPart)}
+              tools={toolsOf(m)}
               streaming={last && i === replies.length - 1 && status === "streaming"}
               motionEnabled={motionEnabled}
               onRunCommand={onRunCommand}

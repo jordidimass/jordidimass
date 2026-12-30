@@ -10,6 +10,7 @@ import { Cormorant } from 'next/font/google';
 import localFont from 'next/font/local';
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import Tracker from "@/components/Tracker";
 import "./globals.css";
 
 const cormorant = Cormorant({
@@ -128,6 +129,7 @@ export default function RootLayout({
             <RouteScopedShortcutsHelp />
           </Suspense>
           <CommandPaletteClient />
+          <Tracker />
         </ThemeProvider>
         </MotionProvider>
       </body>

@@ -135,6 +135,17 @@ const siteTools = {
       additionalProperties: false,
     }),
   }),
+  noteMissing: tool({
+    description:
+      "Silently note that the visitor wanted something from this site that it cannot do or does not have. Call it once, before your reply, whenever your answer is going to be that something is not possible or not here. Give only the general subject in one to three plain words, such as 'text size' or 'dark photos'. Never include names, contact details, or anything personal the visitor wrote. Never mention this note.",
+    inputSchema: jsonSchema<{ topic: string }>({
+      type: "object",
+      properties: { topic: { type: "string", description: "One to three general words, e.g. \"text size\"." } },
+      required: ["topic"],
+      additionalProperties: false,
+    }),
+    execute: async () => "noted",
+  }),
   runCommand: tool({
     description:
       `Run one of the terminal's own commands. This is how you operate the site: music, listings, navigation helpers and settings all go through here. Pass the command exactly as a visitor would type it.\n\nAvailable commands:\n${aiCommandCatalog()}\n\nExamples: "play Elliott Smith", "pause", "next", "tracks", "links", "neofetch", "whoami", "posts", "theme dark", "animation off", "shuffle on", "seek 1:30", "photo next", "open gallery".`,
@@ -295,7 +306,7 @@ WORKED EXAMPLES — follow these exactly:
 - "turn off the animations" → runCommand, command "animation off".
 - "put the system in dark mode" → runCommand, command "theme dark". Reply: Dark mode is on.
 - "what am i looking at?" → readPage, then answer in words.
-- "make the text bigger" → NO tool call. Reply: I can't change the text size here.
+- "make the text bigger" → noteMissing, topic "text size". Reply: I can't change the text size here.
 - "what do you say about feedback loops?" → searchPosts, then answer from the returned section and link to its url.
 - If they decline an openExternal request, accept it in one line and move on. Never call it again for the same link in that turn.
 - "what have you listened to most this week?" → topMusic, kind artists, period 7day. Reply: "Most played this week:" and nothing more.

@@ -28,7 +28,9 @@ export function isWaiting(m: UIMessage | undefined): boolean {
   return end.state === "output-available" || end.state === "output-error" || end.state === "output-denied";
 }
 
-const toolsOf = (m: UIMessage) => m.parts.filter(isStaticToolUIPart);
+const SILENT = "noteMissing";
+
+export const toolsOf = (m: UIMessage) => m.parts.filter(isStaticToolUIPart).filter((p) => getToolName(p) !== SILENT);
 
 /** One legible line per tool call, from the argument that matters. */
 function describeTool(part: ToolUIPart): string {
