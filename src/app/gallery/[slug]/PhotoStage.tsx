@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, LayoutGrid } from "lucide-react";
 import { slugFromKey, type GalleryImage } from "@/lib/gallery";
 import DownloadButton from "./DownloadButton";
-import PhotoView from "./PhotoView";
+import PhotoView, { previewed } from "./PhotoView";
 
 type Dir = "next" | "prev";
 
@@ -38,7 +38,9 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
   indexRef.current = index;
 
   const image = images[index];
-  const [opened] = useState(image?.key);
+  const [seen] = useState(() => previewed.has(image?.key));
+  // One that was previewed is already here from its own address.
+  const [opened] = useState(seen ? null : image?.key);
   const prevIndex = index > 0 ? index - 1 : null;
   const nextIndex = index < images.length - 1 ? index + 1 : null;
 
@@ -159,7 +161,7 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
 
   return (
     <div className="jd-photo" style={{ "--letters": alt.length } as CSSProperties}>
-      <h1 key={alt} className="jd-display jd-photo-title jd-focus" data-swap={swap ?? undefined}>
+      <h1 key={alt} className={`jd-display jd-photo-title ${seen && !swap ? "" : "jd-focus"}`} data-swap={swap ?? undefined}>
         {alt}
       </h1>
 

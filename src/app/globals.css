@@ -147,7 +147,7 @@ html[data-edition="legacy"][data-theme="light"] {
 }
 
 /* Photographs are always shown on black, whatever the theme. */
-[data-photo-preview] {
+html[data-edition="legacy"] [data-photo-preview] {
   --color-brand-text: #ece7df;
   --color-brand-accent: #ffffff;
   --color-brand-muted: #a19c95;
@@ -469,8 +469,39 @@ html:not([data-edition="legacy"]) {
     & .jd-photo-image { width: min(100vw - 2 * var(--edge), (100dvh - 146px) * var(--ratio)); }
   }
 }
+/* Previewed from the gallery: the same page, with the gallery out of focus
+   behind it. It sits under the links and the player, which stay as they are. */
+html:not([data-edition="legacy"]) .jd-peek {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  margin-top: 0;
+  overflow: hidden auto;
+  outline: none;
+  touch-action: pan-y;
+}
+.jd-peek-veil {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--color-brand-bg) 84%, transparent);
+  backdrop-filter: blur(24px);
+  animation: jd-peek-in 500ms var(--ease-out) both;
+}
+.jd-peek-photo { display: block; width: fit-content; transform-origin: 0 0; }
+.jd-peek .jd-photo-bar { animation: jd-peek-in 500ms var(--ease-out) both; }
+@keyframes jd-peek-in { from { opacity: 0; } }
+.jd-peek[data-closing] {
+  pointer-events: none;
+  & .jd-peek-veil, & .jd-photo-title, & .jd-photo-bar { opacity: 0; animation: jd-peek-out 420ms var(--ease-out) both; }
+}
+@keyframes jd-peek-out { from { opacity: 1; } to { opacity: 0; } }
+html:has(.jd-peek) .jd-nav[data-scrolled]::before { display: none; }
+
+html:not([data-edition="legacy"]) .jd-tile-name { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+
 @media (hover: hover) and (pointer: fine) {
-  html:not([data-edition="legacy"]) .jd-photo-bar a:hover { color: var(--color-brand-accent); }
+  html:not([data-edition="legacy"]) .jd-photo-bar :is(a, button):hover { color: var(--color-brand-accent); }
 }
 html[data-edition="legacy"] {
   & .jd-photo {
@@ -590,13 +621,13 @@ html:not([data-edition="legacy"]) .jd-roll {
     display: block;
     position: relative;
     padding-block: 5px;
-    transition: transform 400ms var(--ease-out);
+    transition: transform 800ms var(--ease-drawer);
   }
   & > span::after {
     content: attr(data-label);
     content: attr(data-label) / "";
     position: absolute;
-    inset: 100% auto auto 0;
+    inset: calc(100% - 7px) auto auto 0;
     padding-block: 5px;
   }
 }
@@ -614,8 +645,8 @@ html:not([data-edition="legacy"]) .jd-menu { background: color-mix(in srgb, var(
 }
 @media (hover: hover) and (pointer: fine) {
   html:not([data-edition="legacy"]) .jd-nav-link:not([aria-current]):hover .jd-roll > span {
-    transform: translateY(-100%);
-    transition-duration: 500ms;
+    transform: translateY(calc(7px - 100%));
+    transition-duration: 1000ms;
   }
   /* Without motion, the line says it instead. */
   html[data-motion="off"]:not([data-edition="legacy"]) .jd-nav-link:not([aria-current]):hover .jd-roll > span {

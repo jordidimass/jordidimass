@@ -2,12 +2,18 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { currentEdition } from "@/lib/edition";
 import { slugFromKey, FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
 import { pictureSources } from "@/lib/galleryLoader";
 
-const PREVIEW_OUT_MS = 150;
+const loadPreview = () => import("./PhotoPreview");
+const PhotoPreview = dynamic(loadPreview, { ssr: false });
+
+/** Each edition's preview takes this long to leave. */
+const PREVIEW_OUT_MS = { legacy: 150, spectral: 420 };
 
 function label(key: string): string {
   return key.replace(/\.[^.]+$/, "");
@@ -160,7 +166,7 @@ export default function GalleryClient({
     closeTimer.current = window.setTimeout(() => {
       setSelected(null);
       setClosing(false);
-    }, PREVIEW_OUT_MS);
+    }, PREVIEW_OUT_MS[currentEdition()]);
   }, []);
 
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -251,11 +257,13 @@ export default function GalleryClient({
     <>
       <div
         ref={gridRef}
+        onPointerOver={() => void loadPreview()}
         onClick={(event) => {
           const tile = (event.target as HTMLElement).closest<HTMLElement>("[data-gallery-index]");
           if (!tile) return;
           const index = Number(tile.dataset.galleryIndex);
           if (Number.isNaN(index)) return;
+          if (closeTimer.current) window.clearTimeout(closeTimer.current);
           setSwap(null);
           setClosing(false);
           setSelected(index);
@@ -264,7 +272,19 @@ export default function GalleryClient({
         {children}
       </div>
 
-      {mounted && selectedImage && createPortal(
+      {mounted && selected !== null && currentEdition() !== "legacy" && createPortal(
+        <PhotoPreview
+          images={images}
+          index={selected}
+          swap={swap}
+          closing={closing}
+          onNavigate={navigate}
+          onClose={requestClose}
+        />,
+        document.body
+      )}
+
+      {mounted && selectedImage && currentEdition() === "legacy" && createPortal(
         <div
           data-photo-preview
           data-closing={closing ? "true" : undefined}

@@ -81,7 +81,7 @@ export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
                   } : undefined}
                 />
                 <div className="absolute inset-0 flex items-end bg-black/0 transition-colors duration-200 group-hover:bg-black/40">
-                  <p className="w-full truncate px-3 py-2 text-xs font-light tracking-widest text-[#E8E0D8] lowercase opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                  <p className="jd-tile-name w-full truncate px-3 py-2 text-xs font-light tracking-widest text-[#E8E0D8] lowercase opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                     {label(img.key)}
                   </p>
                 </div>

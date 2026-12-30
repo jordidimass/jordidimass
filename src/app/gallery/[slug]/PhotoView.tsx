@@ -5,6 +5,9 @@ import Image from "next/image";
 import { imageSource } from "@/lib/galleryLoader";
 import { FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
 
+/** Photographs already seen in the gallery's preview: their page has nothing to bring in. */
+export const previewed = new Set<string>();
+
 /** `first` is the photograph the page opened on. */
 export default function PhotoView({ image, alt, first }: { image: GalleryImage; alt: string; first: boolean }) {
   const width = image.width ?? FALLBACK_WIDTH;

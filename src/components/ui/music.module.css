@@ -173,6 +173,8 @@
   max-width: calc(100vw - 164px);
 }
 @media (max-width: 768px) { .falloff { height: 96px; } }
+/* A previewed photograph brings its own ground. */
+:global(html:has([data-photo-preview])) .falloff { display: none; }
 .player[data-mobile] .toggle { width: 44px; }
 .player[data-mobile] .panel {
   right: 0;
