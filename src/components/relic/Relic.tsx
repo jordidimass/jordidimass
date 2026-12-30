@@ -13,7 +13,7 @@ export default function Relic({ seed }: { seed: number }) {
   const { motionEnabled } = useMotionContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const field = useRef<RelicField | null>(null);
-  const latest = useRef({ dark: theme === "dark", moving: motionEnabled, clear: false });
+  const latest = useRef({ dark: theme === "dark", moving: motionEnabled, clear: false, pressed: false });
   const [state, setState] = useState<"waiting" | "live" | "still">("waiting");
 
   useEffect(() => {
@@ -62,8 +62,20 @@ export default function Relic({ seed }: { seed: number }) {
       link.addEventListener("pointerenter", on);
       link.addEventListener("pointerleave", off);
     }
+    const press = (pressed: boolean) => {
+      latest.current.pressed = pressed;
+      field.current?.set({ pressed });
+    };
+    const down = (event: PointerEvent) => {
+      if (event.button === 0) press(true);
+    };
+    const up = () => press(false);
     link.addEventListener("focus", on);
     link.addEventListener("blur", off);
+    link.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("dragend", up);
 
     return () => {
       cancelled = true;
@@ -74,6 +86,10 @@ export default function Relic({ seed }: { seed: number }) {
       link.removeEventListener("pointerleave", off);
       link.removeEventListener("focus", on);
       link.removeEventListener("blur", off);
+      link.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("dragend", up);
       field.current?.dispose();
       field.current = null;
     };
@@ -81,10 +97,8 @@ export default function Relic({ seed }: { seed: number }) {
 
   return (
     <span className={styles.object} data-relic={state} aria-hidden="true">
+      <i />
       <canvas ref={canvasRef} />
-      <i />
-      <i />
-      <i />
     </span>
   );
 }

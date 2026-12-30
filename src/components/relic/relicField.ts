@@ -3,7 +3,7 @@ const VERTEX = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
 const FRAGMENT = `
 precision highp float;
 uniform vec2 uRes,uLight;
-uniform float uTurn,uClear,uDark,uSeed;
+uniform float uTurn,uClear,uDark,uSeed,uOpen,uPress,uTime;
 
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float hash(vec3 p){p=fract(p*.3183099+.1+uSeed);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -44,7 +44,10 @@ float miss(vec3 o,vec3 d){
   vec3 s=vec3(.40,.54,.40);
   vec3 q=o/s,r=normalize(d/s);
   vec3 near=q-r*dot(q,r);
-  return length(near)*mix(1.,.82,uClear)+dot(near,vec3(.16,-.12,.10))+(noise(near*1.6+2.)-.5)*.28;
+  float reach=length(near);
+  float swell=mix(1.,.44,uOpen)*(1.+1.5*uPress);
+  float wave=sin(reach*11.-uTime*3.)*.075*uOpen*smoothstep(.04,.40,reach)*(1.-clamp(uPress,0.,1.));
+  return reach*swell+wave+dot(near,vec3(.16,-.12,.10))+(noise(near*1.6+2.)-.5)*.28;
 }
 
 float studio(vec3 d,vec3 light){
@@ -77,6 +80,13 @@ void main(){
   vec4 b=film(miss(p,refract(rd,bent,.72+s)));
   vec3 inside=vec3(r.r,g.g,b.b);
   float held=(r.a+g.a+b.a)/3.;
+  float core=miss(p,refract(rd,bent,.72));
+  float pulse=pow(.5+.5*sin(core*13.-uTime*3.2),3.)*smoothstep(.34,.10,core);
+  inside+=vec3(.16,.24,.95)*pulse*uOpen*.85;
+  inside+=vec3(.10,.14,.62)*smoothstep(.26,.0,core)*uOpen*.55;
+  float hot=max(uPress,0.)*smoothstep(.62,.0,core*.8);
+  inside=mix(inside,vec3(.80,.86,1.),hot);
+  held=max(held,hot);
 
   vec3 skin=.5+.5*cos(6.2832*(facing*1.5+noise(p*2.)*.6+vec3(0.,.28,.55)));
   vec3 mirror=reflect(rd,n);
@@ -103,10 +113,21 @@ void main(){
   gl_FragColor=vec4(col*alpha,alpha);
 }`;
 
+type Spring = { at: number; speed: number };
+
+function spring(body: Spring, to: number, { stiffness, damping }: { stiffness: number; damping: number }, seconds: number) {
+  for (let left = seconds; left > 0; left -= SPRING_STEP_S) {
+    const step = Math.min(left, SPRING_STEP_S);
+    body.speed += ((to - body.at) * stiffness - body.speed * damping) * step;
+    body.at += body.speed * step;
+  }
+}
+
 export type RelicState = {
   dark: boolean;
   moving: boolean;
   clear: boolean;
+  pressed: boolean;
 };
 
 export type RelicField = {
@@ -116,7 +137,11 @@ export type RelicField = {
 };
 
 const FRAME_MS = 1000 / 30;
+const LIVELY_FRAME_MS = 1000 / 60;
 const RADIANS_PER_MS = 0.000125;
+const OPEN_SPRING = { stiffness: 46, damping: 8.6 };
+const PRESS_SPRING = { stiffness: 380, damping: 17 };
+const SPRING_STEP_S = 0.004;
 const RESTING_ANGLE = 0.62;
 const RESTING_LIGHT = { x: -0.5, y: 0.75 };
 
@@ -173,6 +198,9 @@ export async function createRelicField(
   const uTurn = at("uTurn");
   const uClear = at("uClear");
   const uDark = at("uDark");
+  const uOpen = at("uOpen");
+  const uPress = at("uPress");
+  const uTime = at("uTime");
   gl.uniform1f(at("uSeed"), seed);
 
   const state = { ...initial };
@@ -180,6 +208,9 @@ export async function createRelicField(
   const lamp = { ...RESTING_LIGHT };
   let turned = 0;
   let clear = 0;
+  let flowed = 0;
+  const open: Spring = { at: 0, speed: 0 };
+  const press: Spring = { at: 0, speed: 0 };
   let last = 0;
   let raf = 0;
   let onScreen = true;
@@ -188,14 +219,24 @@ export async function createRelicField(
   function draw(now: number) {
     raf = 0;
     if (disposed) return;
-    if (state.moving && now - last < FRAME_MS - 2) {
+    const lively = state.clear || state.pressed || Math.abs(open.at) + Math.abs(press.at) > 0.01;
+    if (state.moving && now - last < (lively ? LIVELY_FRAME_MS : FRAME_MS) - 2) {
       schedule();
       return;
     }
     const dt = Math.min(now - (last || now), 100);
     last = now;
     const ease = (ms: number) => (state.moving ? 1 - Math.exp(-dt / ms) : 1);
-    if (state.moving) turned += dt * RADIANS_PER_MS;
+    const wide = state.clear || state.pressed ? 1 : 0;
+    if (state.moving) {
+      spring(open, wide, OPEN_SPRING, dt / 1000);
+      spring(press, state.pressed ? 1 : 0, PRESS_SPRING, dt / 1000);
+      turned += dt * RADIANS_PER_MS;
+      flowed += dt / 1000;
+    } else {
+      open.at = wide;
+      press.at = 0;
+    }
     lamp.x += (target.x - lamp.x) * ease(260);
     lamp.y += (target.y - lamp.y) * ease(260);
     clear += ((state.clear ? 1 : 0) - clear) * ease(420);
@@ -206,6 +247,9 @@ export async function createRelicField(
     gl.uniform1f(uTurn, RESTING_ANGLE + turned);
     gl.uniform1f(uClear, clear);
     gl.uniform1f(uDark, state.dark ? 1 : 0);
+    gl.uniform1f(uOpen, open.at);
+    gl.uniform1f(uPress, press.at);
+    gl.uniform1f(uTime, flowed);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (state.moving) schedule();
   }

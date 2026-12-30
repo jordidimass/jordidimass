@@ -1,11 +1,13 @@
 .link {
+  --glow-core: rgb(126 150 255 / 0.9);
+  --glow-near: rgb(52 78 255 / 0.62);
+  --glow-far: rgb(40 58 214 / 0.24);
+  --glow-line: #7f97ff;
   display: inline-flex;
   align-items: center;
   gap: 20px;
   color: var(--color-brand-text);
-  transition: transform 160ms var(--ease-out);
 }
-.link:active { transform: scale(0.98); }
 .link:focus-visible { outline: 1px solid currentColor; outline-offset: 8px; }
 
 .object {
@@ -43,34 +45,50 @@
 
 .object i {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  translate: -50% -50%;
+  top: calc(100% - 14px);
+  left: calc(50% - 66px);
+  width: 132px;
+  height: 40px;
   background:
-    linear-gradient(currentColor, currentColor) 50% / 1px 100% no-repeat,
-    linear-gradient(currentColor, currentColor) 50% / 100% 1px no-repeat;
-  opacity: 0.7;
-  transition: left 420ms var(--ease-out);
+    radial-gradient(closest-side, var(--glow-core) 0, transparent 100%) 50% 32% / 46% 34% no-repeat,
+    radial-gradient(closest-side, var(--glow-near) 0, var(--glow-far) 46%, transparent 100%);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 900ms var(--ease-out), transform 900ms var(--ease-out);
 }
-.object i:nth-of-type(1) { left: -4px; }
-.object i:nth-of-type(2) { color: #fff; }
-.object i:nth-of-type(3) { left: calc(100% + 4px); }
+.object:not([data-relic="waiting"]) i { opacity: 0.16; transform: scale(0.8); }
 
 .name {
+  position: relative;
   padding-bottom: 5px;
   background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
   font-size: 17px;
   line-height: 1.2;
 }
+.name::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--glow-line);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 700ms var(--ease-out);
+}
 
 @media (hover: hover) and (pointer: fine) {
-  .link:hover i:nth-of-type(1) { left: 2px; }
-  .link:hover i:nth-of-type(3) { left: calc(100% - 2px); }
+  .link:hover .name::before { transform: none; }
+  .link:hover .object:not([data-relic="waiting"]) i { opacity: 1; transform: scale(1.28); }
 }
-.link:focus-visible i:nth-of-type(1) { left: 2px; }
-.link:focus-visible i:nth-of-type(3) { left: calc(100% - 2px); }
+.link:is(:focus-visible, :active) .name::before { transform: none; }
+.link:focus-visible .object:not([data-relic="waiting"]) i { opacity: 1; transform: scale(1.28); }
+.link:active .object:not([data-relic="waiting"]) i { opacity: 0.5; transform: scale(1); transition-duration: 140ms; }
 
-:global([data-motion="off"]) :is(.link, .object i, .object canvas) { transition: none; }
-:global([data-motion="off"]) .link:active { transform: none; }
+:global([data-motion="off"]) :is(.object i, .object canvas, .name::before) { transition: none; }
+
+:global([data-theme="light"]) .link {
+  --glow-core: rgb(40 62 232 / 0.7);
+  --glow-near: rgb(44 70 236 / 0.46);
+  --glow-far: rgb(48 74 224 / 0.17);
+  --glow-line: #2f46e0;
+}
