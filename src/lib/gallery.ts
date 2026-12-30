@@ -2,8 +2,8 @@ import { GALLERY_WORKER_URL } from "@/lib/galleryLoader";
 
 export interface GalleryImage {
   key: string;
-  size: number;
-  uploaded: string;
+  size?: number;
+  uploaded?: string;
   url: string;
   // Present once cloudflare/derive.mjs has published manifest.json. Optional so
   // the site still renders against a worker that predates it.

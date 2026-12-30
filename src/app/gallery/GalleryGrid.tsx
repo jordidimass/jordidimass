@@ -10,7 +10,7 @@ function label(key: string): string {
 const GRID_MAX_WIDTH = 1280;
 const GRID_SIZES = "(max-width: 640px) calc(100vw - 3rem), (max-width: 1024px) 50vw, 33vw";
 
-export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
+export default function GalleryGrid({ images, look }: { images: GalleryImage[]; look?: string }) {
   const first = images[0];
   if (first) {
     const source = pictureSources(first, GRID_MAX_WIDTH, true);
@@ -40,6 +40,8 @@ export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
       {images.map((img, index) => {
         const lcp = index === 0;
         const source = pictureSources(img, GRID_MAX_WIDTH, lcp);
+        const preview = lcp ? look : undefined;
+        const blur = preview ? undefined : img.blurDataURL;
         return (
           <div
             key={img.key}
@@ -63,6 +65,17 @@ export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
                 data-gallery-index={index}
                 className="relative block w-full cursor-pointer overflow-hidden rounded-sm text-left"
               >
+                {preview && (
+                  <img
+                    alt=""
+                    aria-hidden="true"
+                    src={preview}
+                    width={img.width ?? FALLBACK_WIDTH}
+                    height={img.height ?? FALLBACK_HEIGHT}
+                    decoding="sync"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                )}
                 <img
                   alt={label(img.key)}
                   src={source.src}
@@ -72,13 +85,16 @@ export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
                   height={img.height ?? FALLBACK_HEIGHT}
                   loading={lcp ? "eager" : "lazy"}
                   fetchPriority={lcp ? "high" : "low"}
-                  decoding="async"
-                  className="h-auto w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                  style={img.blurDataURL ? {
-                    backgroundImage: `url("${img.blurDataURL}")`,
-                    backgroundSize: "cover",
-                    backgroundPosition: "center",
-                  } : undefined}
+                  decoding={lcp ? "sync" : "async"}
+                  className="relative h-auto w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                  style={{
+                    aspectRatio: `${img.width ?? FALLBACK_WIDTH} / ${img.height ?? FALLBACK_HEIGHT}`,
+                    ...(blur ? {
+                      backgroundImage: `url("${blur}")`,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                    } : {}),
+                  }}
                 />
                 <div className="absolute inset-0 flex items-end bg-black/0 transition-colors duration-200 group-hover:bg-black/40">
                   <p className="jd-tile-name w-full truncate px-3 py-2 text-xs font-light tracking-widest text-[#E8E0D8] lowercase opacity-0 transition-opacity duration-200 group-hover:opacity-100">
