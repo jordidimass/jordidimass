@@ -33,6 +33,7 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
   indexRef.current = index;
 
   const image = images[index];
+  const [opened] = useState(image?.key);
   const prevIndex = index > 0 ? index - 1 : null;
   const nextIndex = index < images.length - 1 ? index + 1 : null;
 
@@ -164,7 +165,7 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
                 data-dir="prev"
                 data-pressed={pressed === "prev" ? "true" : undefined}
                 style={pressed === "prev" ? { transform: "scale(0.97)" } : undefined}
-                aria-label="previous photograph"
+                aria-label="prev photograph"
                 onPointerDown={(e) => {
                   if (e.button !== 0) return;
                   press("prev");
@@ -213,11 +214,11 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
       </nav>
       </div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-4 sm:px-8">
+      <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-24 sm:px-8 md:pb-4">
         <div className="flex max-h-full w-full max-w-[1440px] flex-col items-center">
           <div ref={photoRef} className="flex min-h-0 w-full items-center justify-center">
             <div key={image.key} className={`flex w-fit max-w-full ${swap ? `photo-swap-${swap}` : ""}`}>
-              <PhotoView image={image} alt={alt} />
+              <PhotoView image={image} alt={alt} first={image.key === opened} />
             </div>
           </div>
 

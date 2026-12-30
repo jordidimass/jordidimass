@@ -56,6 +56,11 @@ export function galleryLoader({ src, width }: ImageLoaderProps): string {
   return `${GALLERY_WORKER_URL}/v/${snapped}/${encodeURIComponent(key)}${suffix}`;
 }
 
+/** The same, through this site's own origin: for the photograph a page opens on. */
+export function firstPhotoLoader(props: ImageLoaderProps): string {
+  return galleryLoader(props).replace(`${GALLERY_WORKER_URL}/v/`, `${OWN_ORIGIN}/`);
+}
+
 export function originalUrl(key: string): string {
   if (!GALLERY_WORKER_URL) return key;
   return `${GALLERY_WORKER_URL}/image/${encodeURIComponent(key)}`;
@@ -75,6 +80,7 @@ export function imageSource(
     version?: string;
   },
   maxWidth?: number,
+  first = false,
 ) {
   if ((img.widths?.length ?? 0) === 0) {
     return { src: img.url, unoptimized: true } as const;
@@ -82,7 +88,7 @@ export function imageSource(
   const parts = [img.key, img.version ?? ""];
   if (maxWidth) parts.push(String(maxWidth));
   return {
-    loader: galleryLoader,
+    loader: first ? firstPhotoLoader : galleryLoader,
     src: parts.join("\u0000"),
   } as const;
 }
