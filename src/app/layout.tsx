@@ -107,7 +107,7 @@ export default function RootLayout({
                     "https://x.com/jordidimass",
                     "https://github.com/jordidimass",
                     "https://www.linkedin.com/in/jordidimass/",
-                    "https://instagram.com/jordidimass",
+                    "https://huggingface.co/jordidimass",
                   ],
                 },
               ],

@@ -37,28 +37,34 @@ const INTRO_MS = 3200;
 /** Nothing here moves fast enough to need more. */
 const IDLE_FRAME_MS = 1000 / 30;
 const LENS_SETTLE_MS = 1600;
-/** A full turn takes about a minute. */
-const RADIANS_PER_MS = 0.0001;
+/** A full turn takes about two and a half minutes. */
+const RADIANS_PER_MS = 0.00004;
 /** How long a character takes to become the next one. */
-const CHARACTER_MS = 420;
+const CHARACTER_MS = 900;
 /** The angle a still frame is held at. */
 const RESTING_ANGLE = 0.5;
 const CELL = { width: 7, height: 12 };
-const RAMP = " .,:-=+*x#%@";
+/** One character, from nothing to full size. The light is all lambda. */
+const GLYPH = "λ";
+const SIZES = 12;
 
 function drawGlyphs(width: number, height: number): HTMLCanvasElement {
   const sheet = document.createElement("canvas");
-  sheet.width = width * RAMP.length;
+  sheet.width = width * SIZES;
   sheet.height = height;
   const pen = sheet.getContext("2d");
   if (pen) {
     pen.fillStyle = "#000";
     pen.fillRect(0, 0, sheet.width, height);
     pen.fillStyle = "#fff";
-    pen.font = `600 ${Math.round(height * 0.94)}px ui-monospace, Menlo, Consolas, monospace`;
     pen.textAlign = "center";
     pen.textBaseline = "middle";
-    [...RAMP].forEach((glyph, i) => pen.fillText(glyph, (i + 0.5) * width, height * 0.54));
+    for (let i = 1; i < SIZES; i++) {
+      const full = i / (SIZES - 1);
+      pen.font = `700 ${height * (0.5 + 0.55 * full)}px ui-monospace, Menlo, Consolas, monospace`;
+      pen.globalAlpha = 0.45 + 0.55 * full;
+      pen.fillText(GLYPH, (i + 0.5) * width, height * 0.52);
+    }
   }
   return sheet;
 }
@@ -244,7 +250,7 @@ export async function createLightField(
     gl.uniform1f(u("uLensOn"), lensOn);
     gl.uniform1f(u("uSide"), scene.x > width * 0.6 ? -1 : 1);
     gl.uniform1f(u("uBodies"), scene.bodies);
-    gl.uniform1f(u("uRamp"), RAMP.length);
+    gl.uniform1f(u("uRamp"), SIZES);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (moving) schedule();

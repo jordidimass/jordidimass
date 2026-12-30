@@ -56,7 +56,7 @@ void main(){
 
   /* loose characters around the light, breathing rather than blinking */
   float own=hash(cell);
-  float air=smoothstep(.34,.95,own*exp(-d*d*9.))*(.32+.10*sin(uTime*.0003+own*40.));
+  float air=smoothstep(.34,.95,own*exp(-d*d*9.))*(.32+.10*sin(uTime*.00015+own*40.));
 
   /* no character switches: each one eases out of what it was */
   vec4 now=vec4(clamp(max(lit*inside,air),0.,1.),0.,0.,inside);
@@ -81,11 +81,19 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float body(vec2 p,vec2 c,vec2 r,float a){return smoothstep(1.,0.,length(rot(a)*(p-c)/r));}
 vec4 cellAt(vec2 px){return texture2D(uForm,px/(uCell*uGrid));}
 
-/* a streak of light split by glass: each channel lands a little further along */
+/* a rainbow in deep tones, from -1 to 1: wine, rust, moss, petrol, indigo, plum */
+vec3 rainbow(float x,float width){
+  vec3 at=(vec3(x)-vec3(-1.,-.6,-.2))/width,on=(vec3(x)-vec3(.2,.6,1.))/width;
+  at=exp(-at*at);on=exp(-on*on);
+  return at.x*vec3(.74,.04,.20)+at.y*vec3(.80,.27,.03)+at.z*vec3(.34,.44,.06)
+    +on.x*vec3(.02,.47,.46)+on.y*vec3(.13,.19,.86)+on.z*vec3(.52,.08,.62);
+}
+
+/* a streak of light split by glass, one tone after another along its length */
 vec3 streak(vec2 p,vec2 c,vec2 r,float a,float split){
   vec2 q=rot(a)*(p-c);
-  vec3 x=(vec3(q.x)-vec3(-split,0.,split))/r.x;
-  return exp(-x*x-q.y*q.y/(r.y*r.y));
+  float reach=r.x+split;
+  return rainbow(q.x/reach,.32)*exp(-q.x*q.x/(reach*reach)-q.y*q.y/(r.y*r.y))*1.25;
 }
 
 /* a few four-point glints that hold still and slowly breathe */
@@ -96,7 +104,7 @@ vec3 sparkle(vec2 p){
   vec2 f=fract(g)-.5-(vec2(hash(i+4.),hash(i+8.))-.5)*.55;
   float s=exp(-abs(f.x)*34.)*exp(-abs(f.y)*9.)+exp(-abs(f.y)*34.)*exp(-abs(f.x)*9.)+exp(-dot(f,f)*320.);
   vec3 tint=mix(vec3(1.,.62,.30),vec3(.45,.78,1.),hash(i+12.));
-  return mix(tint,vec3(1.),smoothstep(.35,1.1,s))*s*(.42+.16*sin(uTime*.00025+h*61.));
+  return mix(tint,vec3(1.),smoothstep(.35,1.1,s))*s*(.42+.16*sin(uTime*.00012+h*61.));
 }
 
 void main(){
@@ -105,7 +113,7 @@ void main(){
   float d=length(p);
   float spread=mix(1.9,1.,uFocus);
 
-  vec2 n=vec2(fbm(p*2.3+uTime*.000016),fbm(p*2.3+vec2(8.2,-uTime*.000016)))-.5;
+  vec2 n=vec2(fbm(p*2.3+uTime*.000008),fbm(p*2.3+vec2(8.2,-uTime*.000008)))-.5;
   vec2 q=(p+n*.17*smoothstep(.02,.34,d))/spread;
 
   vec2 box=max(uCopy.xy-px,px-uCopy.zw);
@@ -166,7 +174,7 @@ void main(){
   col=mix(col,mix(loose,dense,form.a),glyph*mix(.85,.95,form.a)*uFocus*(1.-lens*.85)*mix(clear,1.,form.a));
 
   /* shine */
-  float t=uTime*.00006;
+  float t=uTime*.00003;
   vec2 axis=vec2(uSide*.80,-.60);
   float slant=.30*uSide;
   vec3 s=streak(p,axis*.44+vec2(.02,.05),vec2(.070,.013),slant,.046)*(.62+.12*sin(t*3.1));
@@ -177,17 +185,15 @@ void main(){
 
   vec2 rim=p-vec2(-uSide*.06,-.12);
   float ang=atan(rim.y,rim.x)-(1.75+.18*sin(t));
-  /* the rim of the glass: warm where the light hits it, barely split at its edges */
-  vec3 arc=(vec3(length(rim))-vec3(.622,.618,.613))/vec3(.0075,.0065,.0075);
-  s+=exp(-arc*arc)*vec3(1.,.80,.62)*pow(max(cos(ang),0.),4.)*.44;
+  /* the rim of the glass */
+  s+=rainbow((.618-length(rim))/.0135,.27)*pow(max(cos(ang),0.),4.)*.62;
 
-  float near=smoothstep(.95,.12,d);
-  s+=sparkle(p+.3)*near;
+  /* laid on like pigment, so the tones stay deep instead of washing out in the glow */
   s*=uFocus*mix(clear,1.,.12);
+  float strength=max(s.r,max(s.g,s.b));
+  col=mix(col,s/max(strength,.001)*mix(.62,.82,uDark),clamp(strength*1.15,0.,.88));
 
-  /* on paper, colour is what glass takes away; on black, it is what it adds */
-  float hi=max(s.r,max(s.g,s.b)),lo=min(s.r,min(s.g,s.b));
-  col=mix(col*(1.-clamp(hi-s,0.,1.)*.62)+lo*.34,col+s*.95,uDark);
+  col+=sparkle(p+.3)*smoothstep(.95,.12,d)*uFocus*mix(clear,1.,.12)*mix(.6,.95,uDark);
 
   col+=(hash(px+.5)-.5)*mix(.062,.05,uDark);
   gl_FragColor=vec4(col,1.);
