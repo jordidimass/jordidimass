@@ -209,7 +209,7 @@ async function getSystemPrompt(): Promise<string> {
 - [matrix](/matrix) — interactive terminal easter egg
 
 My projects:
-${PROJECTS.map((p) => `- [${p.name}](/craft#${p.slug}): ${p.what} My part: ${p.part}.${p.href ? ` Site: ${p.href}` : ""}`).join("\n")}
+${PROJECTS.map((p) => `- [${p.name}](/craft#${p.slug}): ${p.what} My role: ${p.role}.${p.href ? ` Site: ${p.href}` : ""}`).join("\n")}
 
 Ways to connect:
 - [X / Twitter](https://X.com/jordidimass)

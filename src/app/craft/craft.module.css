@@ -1,8 +1,6 @@
 /* An index: names, hairlines, and everything else only when asked for. */
-.chapter { display: grid; gap: 14px; margin-bottom: 56px; }
-.label { font-size: 15px; font-weight: 500; }
-.chapter li { border-top: 1px solid var(--color-hair); }
-.chapter li:last-child { border-bottom: 1px solid var(--color-hair); }
+.list > li { border-top: 1px solid var(--color-hair); }
+.list > li:last-child { border-bottom: 1px solid var(--color-hair); }
 
 .row { interpolate-size: allow-keywords; scroll-margin-top: 6rem; }
 .row::details-content {
@@ -91,11 +89,7 @@
   .doors a:hover { text-decoration-color: currentColor; }
 }
 @media (min-width: 768px) {
-  .body { grid-template-columns: 1fr minmax(0, 420px); gap: 48px; padding-bottom: 40px; }
-}
-@media (min-width: 1024px) {
-  .chapter { grid-template-columns: 1fr 2.6fr; margin-bottom: 88px; }
-  .label { position: sticky; top: 104px; align-self: start; padding-top: 22px; }
+  .body { grid-template-columns: 1fr minmax(0, 480px); gap: 48px; padding-bottom: 40px; }
 }
 
 :global([data-motion="off"]) :is(.row, .row::details-content, .mark::before, .mark::after, .preview img) {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CHAPTERS, landing, type Project } from "@/config/craft";
+import { PROJECTS, landing, type Project } from "@/config/craft";
 import CraftIndex from "./CraftIndex";
 import styles from "./craft.module.css";
 
@@ -17,7 +17,7 @@ function Row({ project }: { project: Project }) {
     <li>
       <details id={project.slug} name="craft" className={styles.row} data-landing={landing(project)}>
         <summary className={styles.head}>
-          <h3 className={`jd-display ${styles.name}`}>{project.name}</h3>
+          <h2 className={`jd-display ${styles.name}`}>{project.name}</h2>
           <span className={styles.kind}>{project.kind}</span>
           <span className={styles.mark} aria-hidden="true" />
         </summary>
@@ -25,8 +25,8 @@ function Row({ project }: { project: Project }) {
           <div className={styles.words}>
             <p className={styles.what}>{project.what}</p>
             <dl className={styles.facts}>
-              <dt>my part</dt>
-              <dd>{project.part}</dd>
+              <dt>role</dt>
+              <dd>{project.role}</dd>
               <dt>made with</dt>
               <dd>{project.made.join(", ")}</dd>
             </dl>
@@ -64,16 +64,11 @@ export default function CraftPage() {
     <div className="jd-page min-h-dvh">
       <h1 className="jd-display jd-page-title jd-focus">craft</h1>
       <CraftIndex>
-        {CHAPTERS.map((chapter) => (
-          <section key={chapter.name} className={styles.chapter}>
-            <h2 className={styles.label}>{chapter.name}</h2>
-            <ul className="jd-dim-list">
-              {chapter.projects.map((project) => (
-                <Row key={project.slug} project={project} />
-              ))}
-            </ul>
-          </section>
-        ))}
+        <ul className={`jd-dim-list ${styles.list}`}>
+          {PROJECTS.map((project) => (
+            <Row key={project.slug} project={project} />
+          ))}
+        </ul>
       </CraftIndex>
     </div>
   );

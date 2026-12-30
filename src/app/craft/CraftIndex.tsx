@@ -56,7 +56,7 @@ export default function CraftIndex({ children }: { children: ReactNode }) {
     const { offsetWidth: width, offsetHeight: height } = frame.current;
     const at = place.current;
     // Never over the name being pointed at.
-    const name = row?.querySelector("h3")?.getBoundingClientRect().right ?? 0;
+    const name = row?.querySelector("h2")?.getBoundingClientRect().right ?? 0;
     const beside = Math.max(event.clientX, name) + GAP;
     at.toX = Math.max(MARGIN, Math.min(beside, window.innerWidth - width - MARGIN));
     at.toY = Math.max(MARGIN, Math.min(event.clientY - height / 2, window.innerHeight - height - MARGIN));
