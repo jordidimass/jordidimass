@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 function Row({ project }: { project: Project }) {
   return (
     <li>
-      <details id={project.slug} name="craft" className={styles.row} data-landing={landing(project)}>
+      <details id={project.slug} name="craft" className={styles.row}>
         <summary className={styles.head}>
           <h2 className={`jd-display ${styles.name}`}>{project.name}</h2>
           <span className={styles.kind}>{project.kind}</span>
@@ -61,10 +61,10 @@ function Row({ project }: { project: Project }) {
 
 export default function CraftPage() {
   return (
-    <div className="jd-page min-h-dvh">
+    <div className={`jd-page min-h-dvh ${styles.page}`}>
       <h1 className="jd-display jd-page-title jd-focus">craft</h1>
       <CraftIndex>
-        <ul className={`jd-dim-list ${styles.list}`}>
+        <ul className={styles.list}>
           {PROJECTS.map((project) => (
             <Row key={project.slug} project={project} />
           ))}

@@ -64,27 +64,6 @@
 }
 .landing { width: 100%; height: auto; border-radius: 2px; }
 
-.preview {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 40;
-  width: clamp(300px, 30vw, 460px);
-  aspect-ratio: 16 / 9;
-  pointer-events: none;
-}
-.preview img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 2px;
-  opacity: 0;
-  filter: blur(14px);
-  transition: opacity 500ms var(--ease-out), filter 800ms var(--ease-out);
-}
-.preview img[data-on] { opacity: 1; filter: blur(0); }
-
 @media (hover: hover) and (pointer: fine) {
   .doors a:hover { text-decoration-color: currentColor; }
 }
@@ -92,7 +71,106 @@
   .body { grid-template-columns: 1fr minmax(0, 480px); gap: 48px; padding-bottom: 40px; }
 }
 
-:global([data-motion="off"]) :is(.row, .row::details-content, .mark::before, .mark::after, .preview img) {
+/*
+ * Wide: the title stays where every page has it. Under it the open project
+ * fills the left, and the names scroll on the right while the page holds still.
+ * The legacy edition keeps the rows full width, opening in place.
+ */
+@media (min-width: 1024px) {
+  :global(html:not([data-edition="legacy"])) {
+    .page {
+      /* jd-page-title: its size, times its line height plus the space under it */
+      --title: calc(min(13vw, 28svh, 220px) * 1.16);
+      --room: max(260px, calc(100svh - 7rem - 4rem - var(--title)));
+      /* never a whole number of rows, so there is always one on its way in */
+      --row: clamp(48px, calc(var(--room) / 7.5), 68px);
+      padding-bottom: 4rem;
+    }
+    .index { position: relative; height: var(--room); }
+    .index::before,
+    .index::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      right: 0;
+      width: calc((100% - 72px) * 5 / 11 + 20px);
+      pointer-events: none;
+    }
+    .index::before { top: 0; height: 8px; background: linear-gradient(var(--color-brand-bg), transparent); }
+    .index::after { bottom: 0; height: 32px; background: linear-gradient(transparent, var(--color-brand-bg)); }
+    .list > li:last-child { margin-bottom: 24px; }
+    .list {
+      width: calc((100% - 72px) * 5 / 11 + 20px);
+      height: 100%;
+      margin-left: auto;
+      padding-left: 20px;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scroll-snap-type: y proximity;
+      scrollbar-width: none;
+    }
+    .list > li { scroll-snap-align: start; }
+    .list > li:first-child { border-top-color: transparent; }
+    .row { scroll-margin-top: 0; }
+    .head { position: relative; grid-template-columns: 1fr auto; box-sizing: border-box; height: calc(var(--row) - 1px); padding: 0; }
+    .head:focus-visible { outline-offset: -1px; }
+    .name { font-size: min(2.5rem, calc(var(--row) * 0.6)); }
+
+    /* names come into focus on the way in and lose it on the way out */
+    @supports (animation-timeline: view()) {
+      .name, .kind {
+        animation: pass linear both;
+        animation-timeline: view();
+      }
+    }
+
+    .mark { position: absolute; left: -16px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-ember); opacity: 0; }
+    .mark::before,
+    .mark::after { content: none; }
+    .row[open] .mark { opacity: 1; }
+    .row::details-content,
+    .row[open]::details-content {
+      height: auto;
+      overflow: visible;
+      transition: content-visibility 180ms allow-discrete;
+    }
+    .body {
+      position: absolute;
+      top: 0;
+      left: 0;
+      grid-template-columns: none;
+      width: calc((100% - 72px) * 6 / 11);
+      gap: 16px;
+      padding: 0;
+      opacity: 0;
+      filter: blur(10px);
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), filter 180ms var(--ease-out);
+    }
+    .row[open] .body {
+      opacity: 1;
+      filter: blur(0);
+      pointer-events: auto;
+      animation-duration: 600ms;
+    }
+    .words { order: 1; }
+    .landing { width: clamp(280px, calc((var(--room) - 184px) * 16 / 9), 100%); }
+    .facts { margin: 12px 0 8px; }
+  }
+}
+@keyframes pass {
+  entry 0%, exit 100% { filter: blur(9px); }
+  entry 100%, exit 0% { filter: blur(0); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .head { transition: filter 220ms var(--ease-out), opacity 220ms var(--ease-out); }
+  .list:has(.head:hover) .head:not(:hover) { filter: blur(2.5px); opacity: 0.55; }
+}
+
+:global([data-motion="off"]) .row::details-content,
+:global([data-motion="off"]) .mark::before,
+:global([data-motion="off"]) .mark::after,
+:global([data-motion="off"]) :is(.body, .row[open] .body, .head) {
   transition: none;
 }
-:global([data-motion="off"]) .row[open] .body { animation: none; }
+:global([data-motion="off"]) :is(.row[open] .body, .name, .kind) { animation: none; }

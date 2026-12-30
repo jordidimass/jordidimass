@@ -53,6 +53,15 @@ export const PROJECTS: Project[] = [
     href: "https://agriculture.redmond.com",
   },
   {
+    slug: "redtec",
+    name: "redtec",
+    kind: "ai",
+    what: "ai employees for real estate, from marketing and sales to legal and collections.",
+    role: "design engineer",
+    made: ["next.js", "react", "motion"],
+    href: "https://redtec.ai",
+  },
+  {
     slug: "kerb",
     name: "kerb sim racing",
     kind: "commerce",
