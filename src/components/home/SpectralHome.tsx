@@ -1,5 +1,5 @@
 import Light from "@/components/light/Light";
-import SightLink from "@/components/ui/SightLink";
+import RelicLink from "@/components/relic/RelicLink";
 import styles from "./home.module.css";
 
 export default function SpectralHome() {
@@ -16,7 +16,7 @@ export default function SpectralHome() {
           hi, i&apos;m jordi, tech and science lover, living in the hyperreality making web products
           for the real life.
         </p>
-        <SightLink href="/craft">see what i make</SightLink>
+        <RelicLink href="/craft">see what i make</RelicLink>
       </div>
     </section>
   );

@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Light from "@/components/light/Light";
 import Legacy from "@/components/legacy/Legacy";
-import SightLink from "@/components/ui/SightLink";
+import RelicLink from "@/components/relic/RelicLink";
 import { profileData } from "@/config/profile";
 import styles from "./about.module.css";
 
@@ -30,7 +30,7 @@ export default function AboutPage() {
               software developer with a deep fascination for physics, systems theory, and the
               intricate world of computer science.
             </p>
-            <SightLink href={profileData.meeting}>book a meeting</SightLink>
+            <RelicLink href={profileData.meeting} seed={0.37}>book a meeting</RelicLink>
           </div>
         </section>
 
