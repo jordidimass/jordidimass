@@ -1,3 +1,4 @@
+import { PROJECTS } from "@/config/craft";
 import { openai } from "@ai-sdk/openai";
 import { streamText, convertToModelMessages, smoothStream, tool, jsonSchema, stepCountIs } from "ai";
 import { supabase } from "@/lib/supabaseClient";
@@ -56,7 +57,7 @@ const siteTools = {
         path: {
           type: "string",
           description:
-            "Absolute internal path. One of / , /blog , /gallery , /about , /connect , /matrix , or a specific /posts/<slug> or /gallery/<slug> taken verbatim from the lists you were given.",
+            "Absolute internal path. One of / , /blog , /gallery , /craft , /about , /matrix , or a specific /posts/<slug> or /gallery/<slug> taken verbatim from the lists you were given.",
         },
       },
       required: ["path"],
@@ -139,7 +140,7 @@ const siteTools = {
   }),
   openExternal: tool({
     description:
-      "Open a link that leaves this site — scheduling, Telegram, X, Instagram, LinkedIn, GitHub, Spotify, Last.fm, Letterboxd, Goodreads, Unsplash, VSCO. The visitor is asked to confirm before anything opens, so call it when they clearly want to go somewhere off-site. For merely mentioning a link, write a markdown link instead.",
+      "Open a link that leaves this site — scheduling, Telegram, X, Hugging Face, LinkedIn, GitHub, Spotify, Last.fm, Letterboxd, Goodreads, Unsplash, VSCO. The visitor is asked to confirm before anything opens, so call it when they clearly want to go somewhere off-site. For merely mentioning a link, write a markdown link instead.",
     inputSchema: jsonSchema<{ url: string; label: string }>({
       type: "object",
       properties: {
@@ -203,13 +204,16 @@ async function getSystemPrompt(): Promise<string> {
 - [home](/) — landing page
 - [blog](/blog) — writing
 - [gallery](/gallery) — photography
-- [about](/about) — who I am
-- [connect](/connect) — how to reach me
+- [craft](/craft) — projects I've built or had a hand in
+- [about](/about) — who I am and where to find me
 - [matrix](/matrix) — interactive terminal easter egg
+
+My projects:
+${PROJECTS.map((p) => `- [${p.name}](/craft#${p.slug}): ${p.what} My role: ${p.role}.${p.href ? ` Site: ${p.href}` : ""}`).join("\n")}
 
 Ways to connect:
 - [X / Twitter](https://X.com/jordidimass)
-- [Instagram](https://instagram.com/jordidimass)
+- [Hugging Face](https://huggingface.co/jordidimass)
 - [LinkedIn](https://www.linkedin.com/in/jordidimass/)
 - [GitHub](https://github.com/jordidimass)
 - [Telegram](https://t.me/jordidimass)
@@ -218,7 +222,7 @@ Ways to connect:
 Photos & profiles around the web:
 - [Unsplash](https://unsplash.com/@jordidimass) — photography
 - [VSCO](https://vsco.co/jordidimass/gallery) — photography (VSCO is a photo-sharing platform, not music)
-- [Letterboxd](https://letterboxd.com/jordidimass/) — film diary
+- [Letterboxd](https://letterboxd.com/jordidimass/) — films
 - [Last.fm](https://last.fm/user/jordidimass) — music listening history and scrobbles
 - [Goodreads](https://goodreads.com/jordidimass) — books
 - [Spotify](https://open.spotify.com/user/jordidimass/playlists) — curated playlists
@@ -239,7 +243,7 @@ MUSIC RULES:
 NAVIGATION RULES — moving someone off the page they are reading is disruptive, so the bar is high:
 - Only call navigate when they ask to BE MOVED: "take me to", "go to", "open", "show me", "bring me to", "put X on screen".
 - A question is not a navigation request. "how can we have a meeting?", "give me your telegram", "what do you write about?", "where can I find X?" — answer in words with a link, and do NOT navigate.
-- navigate moves between pages of THIS site only. It can never open scheduling, Telegram, X, Instagram, LinkedIn, GitHub, Spotify, Last.fm, Letterboxd, Goodreads, Unsplash or VSCO. Never navigate to /connect or /about as a substitute for one of those.
+- navigate moves between pages of THIS site only. It can never open scheduling, Telegram, X, Hugging Face, LinkedIn, GitHub, Spotify, Last.fm, Letterboxd, Goodreads, Unsplash or VSCO. Never navigate to /about as a substitute for one of those.
 - For anything off this site there are exactly two moves. Asking WHERE something is, or for a handle or address, is answered with a markdown link and no tool. Asking to BE TAKEN there — "open your telegram", "take me to your calendar", "go to my github" — calls openExternal, which asks them to confirm before anything opens.
 - Never navigate to a page just to cite a link that is already in your answer.
 - "I want to X", "I'd like to X", "can I X", "how do I X" are requests for information, not for movement. Answer them with a link.
@@ -269,7 +273,7 @@ LINK RULES — these are absolute, a wrong path is a broken page:
 - The visible label must name the destination: [schedule a meeting](...), [Telegram](...), [Harness your Agent](...). Never "this link", "here", "this page", "click here".
 - A blog post lives at /posts/<slug>. NEVER /blog/<slug>. /blog is only the index listing.
 - A photo lives at /gallery/<slug>. /gallery is only the index.
-- The only other valid internal paths are exactly: /, /blog, /gallery, /about, /connect, /matrix.
+- The only other valid internal paths are exactly: /, /blog, /gallery, /craft, /about, /matrix. A project is /craft#<slug>, copied from the project list.
 - Only ever use a slug that appears verbatim in the lists above. Never invent, guess, pluralise or reword one.
 - If you do not have a slug for something, link to the index page instead — /blog or /gallery.
 - Always use relative paths starting with /. Never write the domain name.`;

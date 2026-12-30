@@ -77,7 +77,7 @@ function MarkdownBlockquote({ className, children, ...props }: ComponentPropsWit
 
   return (
     <blockquote
-      className="not-prose my-6 border-l-[3px] border-brand-accent pl-5 font-serif text-xl italic text-brand-text"
+      className="not-prose my-6 border-l border-brand-accent pl-5 text-xl leading-relaxed text-brand-text"
       {...props}
     >
       {children}
@@ -87,7 +87,7 @@ function MarkdownBlockquote({ className, children, ...props }: ComponentPropsWit
 
 function H2({ children, ...props }: ComponentPropsWithoutRef<'h2'>) {
   return (
-    <h2 className="mb-4 mt-10 font-serif text-[28px] font-bold text-brand-accent" {...props}>
+    <h2 className="mb-4 mt-10 text-balance text-[26px] font-medium leading-tight tracking-tight text-brand-accent" {...props}>
       {children}
     </h2>
   );
@@ -95,7 +95,7 @@ function H2({ children, ...props }: ComponentPropsWithoutRef<'h2'>) {
 
 function H3({ children, ...props }: ComponentPropsWithoutRef<'h3'>) {
   return (
-    <h3 className="mb-3 mt-8 font-serif text-[24px] font-bold text-brand-accent" {...props}>
+    <h3 className="mb-3 mt-8 text-balance text-[20px] font-medium leading-snug text-brand-accent" {...props}>
       {children}
     </h3>
   );

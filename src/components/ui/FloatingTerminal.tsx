@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
   DefaultChatTransport,
@@ -9,20 +9,26 @@ import {
 } from "ai";
 import { motion, AnimatePresence } from "motion/react";
 import { X, SkipBack, SkipForward, Pause, ChevronDown } from "lucide-react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { TerminalIcon, type TerminalIconHandle } from "./TerminalIcon";
-import MusicPlayer from "./MusicPlayer";
 import AskSurface from "./AskSurface";
 import MobileAskDock from "./MobileAskDock";
+import MusicLine from "./MusicLine";
 import { parseInlineLinks } from "./TerminalMarkdown";
 import { C, MONO } from "./vesper";
 import { profileData } from "@/config/profile";
 import { useMotionContext } from "@/components/MotionProvider";
+import { useEdition } from "@/hooks/useEdition";
+import { currentEdition, setEdition } from "@/lib/edition";
 import { isInternalRoute } from "@/lib/siteRoutes";
 import { slugFromKey } from "@/lib/gallery";
 import { execute, completionsFor, lookup, signature, type CommandContext, type OutputLine } from "@/lib/commands";
 import { EASE_OUT } from "@/lib/motion";
 import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
+
+const MusicPlayer = dynamic(() => import("./MusicPlayer"), { ssr: false });
+const LegacyMusicPlayer = dynamic(() => import("./LegacyMusicPlayer"), { ssr: false });
 
 // ─── Output lines ──────────────────────────────────────────────────────────────
 type TextLine = { id: number; type: "text"; text: string; dim?: boolean };
@@ -345,7 +351,12 @@ function InputRow({
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
-export default function FloatingTerminal() {
+export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
+  audioRef: React.RefObject<HTMLAudioElement | null>;
+  openPlayer: boolean;
+  onMounted: () => void;
+}) {
+  useLayoutEffect(onMounted, [onMounted]);
   const pathname = usePathname();
   const router = useRouter();
   const { motionEnabled, toggleMotion } = useMotionContext();
@@ -440,18 +451,23 @@ export default function FloatingTerminal() {
   const swipeStartY = useRef<number | null>(null);
 
   // Audio — fully imperative, no src prop on <audio>
-  const audioRef = useRef<HTMLAudioElement>(null);
   const trackRef = useRef<TrackKey>(TRACK_ORDER[0]);
   const [trackDisplay, setTrackDisplay] = useState<TrackKey>(TRACK_ORDER[0]);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(() => audioRef.current?.paused === false);
   const [progress, setProgress] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [duration, setDuration] = useState(0);
   const [musicStarted, setMusicStarted] = useState(false);
+  const legacy = useEdition() === "legacy";
+  const Player = legacy ? LegacyMusicPlayer : MusicPlayer;
+  const [playerClosed, setPlayerClosed] = useState(false);
+  const playerShown = musicStarted || (!legacy && !playerClosed);
   const [playerExpanded, setPlayerExpanded] = useState(false);
+  const [playerOpened, setPlayerOpened] = useState(false);
+  useEffect(() => { if (playerExpanded) setPlayerOpened(true); }, [playerExpanded]);
   useEffect(() => {
-    if (isOpen || !musicStarted) setPlayerExpanded(false);
-  }, [isOpen, musicStarted]);
+    if (isOpen || !playerShown) setPlayerExpanded(false);
+  }, [isOpen, playerShown]);
   useEffect(() => { if (playing) setMusicStarted(true); }, [playing]);
   const [shuffle, setShuffle] = useState(false);
   const shuffleRef = useRef(false);
@@ -474,7 +490,7 @@ export default function FloatingTerminal() {
   // that every render keeps current.
   const siteOpsRef = useRef<SiteOps | null>(null);
 
-  const { messages, sendMessage, status, addToolOutput, addToolApprovalResponse } = useChat({
+  const { messages, sendMessage, status, stop, regenerate, addToolOutput, addToolApprovalResponse } = useChat({
     id: "ft",
     transport,
     sendAutomaticallyWhen: ({ messages }) =>
@@ -546,7 +562,6 @@ export default function FloatingTerminal() {
     window.addEventListener("open-terminal", handler);
     return () => window.removeEventListener("open-terminal", handler);
   }, []);
-
 
   // ── Global toggle: Cmd+Shift+K / Ctrl+Shift+K ───────────────────────────────
   useEffect(() => {
@@ -727,6 +742,15 @@ export default function FloatingTerminal() {
     audio.currentTime = fraction * audio.duration;
   }, []);
 
+  const expandPlayer = useCallback((next: boolean) => {
+    if (next) ensureAudioSrc();
+    setPlayerExpanded(next);
+  }, [ensureAudioSrc]);
+
+  useEffect(() => {
+    if (openPlayer) expandPlayer(true);
+  }, [openPlayer, expandPlayer]);
+
   const toggleShuffle = useCallback(() => setShuffle((s) => !s), []);
   const toggleLoop = useCallback(() => setLoop((l) => !l), []);
 
@@ -735,6 +759,7 @@ export default function FloatingTerminal() {
     if (audio) audio.pause();
     setPlaying(false);
     setMusicStarted(false);
+    setPlayerClosed(true);
   }, []);
 
   const commandCtx = useCallback((): CommandContext => ({
@@ -753,10 +778,6 @@ export default function FloatingTerminal() {
         const audio = audioRef.current;
         if (!audio) return "the player is not available";
         if (playing) return `already playing ${TRACKS[trackRef.current].title}`;
-        if (!musicStarted) {
-          playTrack(TRACK_ORDER[0]);
-          return `playing ${TRACKS[TRACK_ORDER[0]].title}`;
-        }
         ensureAudioSrc();
         await audio.play().then(() => setPlaying(true)).catch(() => {});
         return `playing ${TRACKS[trackRef.current].title}`;
@@ -772,15 +793,16 @@ export default function FloatingTerminal() {
       playing: () => playing,
     },
     motion: { enabled: () => motionEnabled, toggle: toggleMotion },
+    edition: { current: currentEdition, set: setEdition },
     photoSlugs: () => photoSlugsRef.current,
     postSlugs: () => postsRef.current,
-  }), [router, playing, musicStarted, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, sendMessage]);
+  }), [router, playing, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, sendMessage]);
 
   useEffect(() => {
     siteOpsRef.current = {
       navigate: (path) => {
         const safe = safeInternalPath(path);
-        if (!safe) return `refused: "${path}" is not a real page on this site. valid: / /blog /gallery /about /connect /matrix /posts/<slug> /gallery/<slug>`;
+        if (!safe) return `refused: "${path}" is not a real page on this site. valid: / /blog /gallery /craft /about /matrix /posts/<slug> /gallery/<slug>`;
         router.push(safe);
         return `navigated to ${safe}`;
       },
@@ -901,6 +923,33 @@ export default function FloatingTerminal() {
     return () => window.removeEventListener("terminal-run", handler);
   }, [run]);
 
+  useEffect(() => {
+    const showPlayer = () => {
+      setIsOpen(false);
+      setMusicStarted(true);
+      setPlayerExpanded(true);
+    };
+    const play = () => {
+      if (!playing) togglePlay();
+      showPlayer();
+    };
+    const skip = (dir: 1 | -1) => (musicStarted ? void switchTrack(dir) : play());
+    const handlers: Record<string, (e: Event) => void> = {
+      "music-play": play,
+      "music-pause": () => { if (playing) togglePlay(); },
+      "music-next": () => skip(1),
+      "music-prev": () => skip(-1),
+      "music-track": (e) => {
+        playTrack((e as CustomEvent<{ track: TrackKey }>).detail.track);
+        showPlayer();
+      },
+    };
+    for (const [name, handler] of Object.entries(handlers)) window.addEventListener(name, handler);
+    return () => {
+      for (const [name, handler] of Object.entries(handlers)) window.removeEventListener(name, handler);
+    };
+  }, [playing, musicStarted, togglePlay, switchTrack, playTrack]);
+
   const commandHint = (() => {
     const raw = askMode ? (input.startsWith("/") ? input.slice(1) : "") : input;
     const name = raw.trim().split(/\s+/)[0];
@@ -1011,6 +1060,8 @@ export default function FloatingTerminal() {
             status={status}
             motionEnabled={motionEnabled}
             onSend={onAskSend}
+            onStop={() => { void stop(); }}
+            onRetry={() => { void regenerate(); }}
             onRunCommand={onRunCommand}
             onApprove={onApprove}
           />
@@ -1039,8 +1090,8 @@ export default function FloatingTerminal() {
             setInstantClose(false);
             setIsOpen((o) => !o);
           }}
-          className="jd-pressable fixed bottom-6 right-6 z-50 hover:text-neutral-200 transition-colors duration-200"
-          style={{ color: "rgba(255, 136, 0, 1)", lineHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+          className="jd-pressable jd-corner right-3.5 z-50 hover:text-neutral-200 transition-colors duration-200"
+          style={{ color: "var(--color-ember)", lineHeight: 0 }}
           aria-label="Toggle terminal"
         >
           <TerminalIcon ref={iconRef} size={22} />
@@ -1056,6 +1107,8 @@ export default function FloatingTerminal() {
           status={status}
           motionEnabled={motionEnabled}
           onSend={onAskSend}
+          onStop={() => { void stop(); }}
+          onRetry={() => { void regenerate(); }}
           onCommand={run}
           onApprove={onApprove}
           lead={lines.length ? <LogRows lines={lines} /> : null}
@@ -1064,8 +1117,17 @@ export default function FloatingTerminal() {
       )}
 
       {/* ── Floating music player (hidden while the terminal panel is open) ── */}
-      {musicStarted && !isOpen && (
-        <MusicPlayer
+      {!legacy && playerShown && !isOpen && !playerExpanded && (
+        <MusicLine
+          trackKey={trackDisplay}
+          playing={playing}
+          progress={progress}
+          onToggle={togglePlay}
+          onOpen={() => expandPlayer(true)}
+        />
+      )}
+      {(musicStarted || playerOpened) && playerShown && !isOpen && (
+        <Player
           playing={playing}
           trackKey={trackDisplay}
           progress={progress}
@@ -1082,7 +1144,7 @@ export default function FloatingTerminal() {
           seek={seek}
           isMobile={isMobile}
           expanded={playerExpanded}
-          onExpandedChange={setPlayerExpanded}
+          onExpandedChange={expandPlayer}
           motionEnabled={motionEnabled}
         />
       )}
@@ -1156,7 +1218,6 @@ export default function FloatingTerminal() {
       </AnimatePresence>
 
       {/* Audio — no src prop, managed imperatively */}
-      <audio ref={audioRef} preload="none" />
     </>
   );
 }

@@ -1,0 +1,124 @@
+export type Project = {
+  slug: string;
+  name: string;
+  kind: string;
+  what: string;
+  role: string;
+  made: string[];
+  href?: string;
+  source?: string;
+};
+
+export const landing = (project: Project) => `/craft/${project.slug}.webp`;
+
+export const PROJECTS: Project[] = [
+  {
+    slug: "redmond-life",
+    name: "redmond life",
+    kind: "commerce",
+    what: "the home of real salt and re-lyte. i've been part of it for more than three years, through every step of its evolution.",
+    role: "backend, frontend and user experience",
+    made: ["shopify", "liquid", "hydrogen", "react"],
+    href: "https://living.redmond.com",
+  },
+  {
+    slug: "redmond-equine",
+    name: "redmond equine",
+    kind: "commerce",
+    what: "minerals and supplements for horses.",
+    role: "backend, frontend and user experience",
+    made: ["hydrogen", "react"],
+    href: "https://equine.redmond.com",
+  },
+  {
+    slug: "redmond-hunt",
+    name: "redmond hunt",
+    kind: "commerce",
+    what: "deer minerals, and the home of trophy rock.",
+    role: "backend, frontend and user experience",
+    made: ["hydrogen", "react"],
+    href: "https://hunt.redmond.com",
+  },
+  {
+    slug: "redmond-agriculture",
+    name: "redmond agriculture",
+    kind: "commerce",
+    what: "natural minerals for livestock, soil and crops.",
+    role: "backend, frontend and user experience",
+    made: ["hydrogen", "react"],
+    href: "https://agriculture.redmond.com",
+  },
+  {
+    slug: "redtec",
+    name: "redtec",
+    kind: "ai",
+    what: "ai employees for real estate, from marketing and sales to legal and collections.",
+    role: "design engineer",
+    made: ["next.js", "react", "motion"],
+    href: "https://redtec.ai",
+  },
+  {
+    slug: "kerb",
+    name: "kerb sim racing",
+    kind: "commerce",
+    what: "racing simulators, and a short test that finds the right one for you.",
+    role: "system design and frontend",
+    made: ["next.js", "woocommerce"],
+    href: "https://kerbsrs.com",
+  },
+  {
+    slug: "instantanea",
+    name: "instantánea",
+    kind: "commerce",
+    what: "instant, digital and film cameras, with the film to feed them.",
+    role: "system design and frontend",
+    made: ["next.js", "woocommerce"],
+    href: "https://instantanea.gt",
+  },
+  {
+    slug: "flight-sim",
+    name: "flight sim store",
+    kind: "commerce",
+    what: "flight simulators, from a first joystick to a full cabin.",
+    role: "system design and frontend",
+    made: ["next.js", "woocommerce"],
+    href: "https://flightsim-store.com",
+  },
+  {
+    slug: "kurage",
+    name: "kurage",
+    kind: "studio",
+    what: "a creative engineering studio. design and engineering, woven together.",
+    role: "design and engineering",
+    made: ["next.js", "motion"],
+    href: "https://www.kurage.studio",
+  },
+  {
+    slug: "yerin-art",
+    name: "yerin.art",
+    kind: "art",
+    what: "a home for one artist's painting, printmaking, photography and poetry.",
+    role: "everything, from design to deploy",
+    made: ["next.js", "sanity", "motion"],
+    href: "https://yerin.art",
+  },
+  {
+    slug: "sentinell",
+    name: "sentinell",
+    kind: "security",
+    what: "explains every ssh attack on your server. it groups attempts into incidents and links each claim to a log line.",
+    role: "design and frontend",
+    made: ["next.js", "typescript"],
+    href: "https://sentinell.xyz",
+    source: "https://github.com/jordidimass/sentinell",
+  },
+  {
+    slug: "jordidimass",
+    name: "jordidimass",
+    kind: "home",
+    what: "a blog, a gallery, a terminal you can talk to, and a light drawn in type. an older version is still in here somewhere.",
+    role: "everything",
+    made: ["next.js", "webgl", "ai sdk", "supabase"],
+    source: "https://github.com/jordidimass/jordidimass",
+  },
+];

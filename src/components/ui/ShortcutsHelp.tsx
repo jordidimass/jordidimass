@@ -86,12 +86,12 @@ export default function ShortcutsHelp() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "fixed bottom-6 left-6 z-50",
+          "jd-corner left-3.5 z-50",
           // More minimal when closed.
-          !open && "h-10 w-10 flex items-center justify-center rounded-full bg-transparent border border-transparent",
+          !open && "rounded-full bg-transparent border border-transparent",
           !open && "text-brand-muted/80 hover:text-brand-white transition-colors duration-200",
           // Keep the original "designed" look when open.
-          open && "h-11 w-11 flex items-center justify-center rounded-full",
+          open && "rounded-full",
           open && "text-brand-muted hover:text-brand-white transition-colors duration-200",
           open && "bg-transparent hover:bg-glass",
           open && "border border-glass-border hover:border-glass-border",
@@ -120,7 +120,7 @@ export default function ShortcutsHelp() {
               key="panel"
               className={cn(
                 "fixed left-6 bottom-[84px] z-50 w-[320px]",
-                "rounded-xl border border-glass-border bg-glass backdrop-blur-md",
+                "rounded-xl border border-glass-border bg-brand-bg/95 backdrop-blur-md",
                 "shadow-[0_16px_56px_var(--color-scrim)]"
               )}
               initial={{ opacity: 0, y: 8, scale: 0.98 }}

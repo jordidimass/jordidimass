@@ -3,7 +3,9 @@ export type TrackKey =
   | "jeff_rosenstock_begged" | "jj_cale_magnolia" | "gomez_stone_wobble"
   | "elliott_smith_pictures" | "beach_fossils_sleep_apnea"
   | "strokes_selfless" | "swirlies_pancake" | "sun_kil_moon_ben"
-  | "home_is_where_stingrays" | "drop_nineteens_kick";
+  | "home_is_where_stingrays" | "drop_nineteens_kick"
+  | "nala_sinephro_space_4" | "julie_aprils_bloom" | "her_new_knife_douglasland"
+  | "glitterer_again_again" | "stereolab_milky_night";
 
 export const TRACKS: Record<TrackKey, { src: string; title: string }> = {
   volumes_dream: {
@@ -62,12 +64,39 @@ export const TRACKS: Record<TrackKey, { src: string; title: string }> = {
     src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpg8YbCinIsDQ1FzjA34lpnbtd0of6O9LNcXYwI",
     title: "Drop Nineteens - Kick The Tragedy",
   },
+  nala_sinephro_space_4: {
+    src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgslSWOlHw9fiCq5XlPhQktw4AxNDKe2Ws7IBg",
+    title: "Nala Sinephro - Space 4",
+  },
+  julie_aprils_bloom: {
+    src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgxkI3chumCrd7fyIQbho9JzLZl5pYvw1GDUic",
+    title: "julie - april’s-bloom",
+  },
+  her_new_knife_douglasland: {
+    src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgTvwdgp42sFxNXz0lPngpa7dm8Iu1OUZWYRQf",
+    title: "Her New Knife - douglasland.v1",
+  },
+  glitterer_again_again: {
+    src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgZ0gI54MguDYhwk6nUj9GORd28SiAsxyzbmoM",
+    title: "Glitterer - Again, Again",
+  },
+  stereolab_milky_night: {
+    src: "https://1xeofxv5bf.ufs.sh/f/3u6FbciEmQpgFCMx4SAeKLNxTHyvYtGXDWwQhR8O9auSPqz3",
+    title: "Stereolab - Come And Play In The Milky Night",
+  },
 };
 
 export const TRACK_ORDER: TrackKey[] = [
+  "nala_sinephro_space_4", "julie_aprils_bloom", "her_new_knife_douglasland",
+  "glitterer_again_again", "stereolab_milky_night",
   "toro_loop", "gomez_stone_wobble", "elliott_smith_pictures",
   "title_fight_pain", "home_is_where_stingrays", "spiritbox_perfect_soul",
   "volumes_dream", "jeff_rosenstock_begged", "jj_cale_magnolia",
   "beach_fossils_sleep_apnea", "strokes_selfless", "swirlies_pancake",
   "sun_kil_moon_ben", "drop_nineteens_kick",
 ];
+
+export function credits(key: TrackKey) {
+  const [artist, ...song] = TRACKS[key].title.split(" - ");
+  return { artist, song: song.join(" - ") };
+}

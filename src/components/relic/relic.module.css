@@ -1,0 +1,76 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  color: var(--color-brand-text);
+  transition: transform 160ms var(--ease-out);
+}
+.link:active { transform: scale(0.98); }
+.link:focus-visible { outline: 1px solid currentColor; outline-offset: 8px; }
+
+.object {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 60px;
+  margin-left: 8px;
+}
+.object canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 84px;
+  height: 84px;
+  translate: -50% -50%;
+  opacity: 0;
+  filter: blur(12px);
+}
+.object[data-relic="live"] canvas {
+  opacity: 1;
+  filter: blur(0);
+  transition: opacity 900ms var(--ease-out), filter 1100ms var(--ease-out);
+}
+
+.object[data-relic="still"]::after {
+  content: "";
+  position: absolute;
+  inset: 8px 10px;
+  z-index: -1;
+  border: 1px solid var(--color-hair);
+  border-radius: 8px;
+  background: radial-gradient(40% 48% at 50% 50%, #04030a 40%, #3b2bdb 58%, #db3dc7 72%, #ff7a5c 88%, #9ee6fa 110%, transparent 150%);
+}
+
+.object i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(currentColor, currentColor) 50% / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) 50% / 100% 1px no-repeat;
+  opacity: 0.7;
+  transition: left 420ms var(--ease-out);
+}
+.object i:nth-of-type(1) { left: -4px; }
+.object i:nth-of-type(2) { color: #fff; }
+.object i:nth-of-type(3) { left: calc(100% + 4px); }
+
+.name {
+  padding-bottom: 5px;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover i:nth-of-type(1) { left: 2px; }
+  .link:hover i:nth-of-type(3) { left: calc(100% - 2px); }
+}
+.link:focus-visible i:nth-of-type(1) { left: 2px; }
+.link:focus-visible i:nth-of-type(3) { left: calc(100% - 2px); }
+
+:global([data-motion="off"]) :is(.link, .object i, .object canvas) { transition: none; }
+:global([data-motion="off"]) .link:active { transform: none; }

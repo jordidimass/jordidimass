@@ -29,6 +29,16 @@ export function slugFromKey(key: string): string {
     .replace(/^-+|-+$/g, "");      // trim leading / trailing hyphens
 }
 
+export function photoName(key: string): string {
+  return key.replace(/\.[^.]+$/, "").normalize("NFC");
+}
+
+export function indexFromPath(images: GalleryImage[], pathname: string): number {
+  const [section, slug, ...rest] = pathname.split("/").filter(Boolean);
+  if (section !== "gallery" || !slug || rest.length) return -1;
+  return images.findIndex((img) => slugFromKey(img.key) === decodeURIComponent(slug));
+}
+
 export async function getGalleryImages(): Promise<GalleryImage[]> {
   if (!GALLERY_WORKER_URL) return [];
   try {

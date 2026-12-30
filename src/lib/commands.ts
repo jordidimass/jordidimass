@@ -1,5 +1,7 @@
 import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
 import { profileData } from "@/config/profile";
+import { PROJECTS } from "@/config/craft";
+import type { Edition } from "@/lib/edition";
 
 export type CommandGroup = "ask" | "navigate" | "music" | "site" | "info";
 
@@ -34,6 +36,7 @@ export type CommandContext = {
     playing: () => boolean;
   };
   motion: { enabled: () => boolean; toggle: () => void };
+  edition: { current: () => Edition; set: (edition: Edition) => void };
   photoSlugs: () => string[];
   postSlugs: () => { slug: string; title: string }[];
 };
@@ -160,10 +163,10 @@ export const COMMANDS: Command[] = [
         link("  home", "/"),
         link("  blog", "/blog"),
         link("  gallery", "/gallery"),
+        link("  craft", "/craft"),
         link("  about", "/about"),
-        link("  connect", "/connect"),
       ]);
-      return "/ , /blog, /gallery, /about, /connect";
+      return "/ , /blog, /gallery, /craft, /about";
     },
   },
   {
@@ -177,7 +180,7 @@ export const COMMANDS: Command[] = [
         required: true,
         describe: "page name, post slug or photo slug",
         complete: (ctx) => [
-          "home", "blog", "gallery", "about", "connect", "matrix",
+          "home", "blog", "gallery", "craft", "about", "matrix",
           ...ctx.postSlugs().map((p) => p.slug),
           ...ctx.photoSlugs(),
         ],
@@ -189,7 +192,7 @@ export const COMMANDS: Command[] = [
       if (!target) throw new Error("expected a page, post or photo");
       const pages: Record<string, string> = {
         home: "/", "/": "/", blog: "/blog", gallery: "/gallery",
-        about: "/about", connect: "/connect", matrix: "/matrix",
+        craft: "/craft", about: "/about", matrix: "/matrix",
       };
       if (pages[target]) { ctx.navigate(pages[target]); return `opened ${pages[target]}`; }
       if (ctx.postSlugs().some((p) => p.slug === target)) {
@@ -216,6 +219,20 @@ export const COMMANDS: Command[] = [
         ...posts.map((p) => link(`  ${p.title}`, `/posts/${p.slug}`)),
       ]);
       return posts.map((p) => p.title).join(", ");
+    },
+  },
+  {
+    name: "projects",
+    summary: "things i've built, or had a hand in",
+    group: "info",
+    aliases: ["craft"],
+    aiExposed: true,
+    run: (ctx) => {
+      ctx.print([
+        text("projects:", true),
+        ...PROJECTS.map((p) => link(`  ${p.name}`, `/craft#${p.slug}`)),
+      ]);
+      return PROJECTS.map((p) => p.name).join(", ");
     },
   },
   {
@@ -344,6 +361,21 @@ export const COMMANDS: Command[] = [
       ctx.print([text("entering the matrix...", true)]);
       setTimeout(() => ctx.navigate("/matrix"), 700);
       return "entering the matrix";
+    },
+  },
+  {
+    name: "legacy",
+    summary: "switch the site between the galaxy and the light",
+    group: "site",
+    aiExposed: false,
+    hidden: true,
+    run: (ctx) => {
+      const leaving = ctx.edition.current() === "legacy";
+      ctx.edition.set(leaving ? "spectral" : "legacy");
+      ctx.navigate("/");
+      const msg = leaving ? "back to the light" : 'legacy edition. type "legacy" again to leave';
+      ctx.print([text(msg, true)]);
+      return msg;
     },
   },
   {

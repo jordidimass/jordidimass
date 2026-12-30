@@ -6,6 +6,7 @@ import { isTextUIPart, isStaticToolUIPart, getToolName, type UIMessage, type Too
 import { EASE_OUT } from "@/lib/motion";
 import { TerminalMarkdown } from "./TerminalMarkdown";
 import { C } from "./vesper";
+import { ArrowDown, Check, Copy, RotateCcw, Square } from "lucide-react";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const SPINNER_STILL = "⠿";
@@ -481,12 +482,41 @@ function UserTurn({ text, motionEnabled }: { text: string; motionEnabled: boolea
         you ▸
       </span>
       <div
-        className="leading-5 whitespace-pre-wrap break-words text-right"
-        style={{ fontSize: 12, color: C.text }}
+        className="leading-5 whitespace-pre-wrap break-words text-left"
+        style={{ fontSize: 12, color: C.text, background: "#202020", border: `1px solid ${C.border}`, borderRadius: "12px 12px 2px 12px", padding: "8px 12px", maxWidth: "100%", overflowWrap: "anywhere" }}
       >
         {text}
       </div>
     </motion.div>
+  );
+}
+
+function CopyAnswer({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  useEffect(() => {
+    if (state === "idle") return;
+    const timer = setTimeout(() => setState("idle"), 2000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  return (
+    <button
+      type="button"
+      className="jd-pressable inline-flex items-center gap-1.5 self-start rounded px-2 py-1 hover:brightness-125 focus-visible:outline focus-visible:outline-offset-2"
+      style={{ color: C.muted, fontSize: 10, minHeight: 32, marginLeft: 4 }}
+      onClick={async (event) => {
+        event.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(text);
+          setState("copied");
+        } catch {
+          setState("failed");
+        }
+      }}
+      aria-label="Copy answer"
+    >
+      {state === "copied" ? <Check size={12} /> : <Copy size={12} />}
+      <span role="status">{state === "copied" ? "copied" : state === "failed" ? "could not copy" : "copy answer"}</span>
+    </button>
   );
 }
 
@@ -607,6 +637,7 @@ function AssistantTurn({
           style={{ paddingLeft: 12 }}
         >
           <TerminalMarkdown text={text} trailing={streaming ? <Caret /> : null} />
+          {!streaming && <CopyAnswer text={text} />}
         </motion.div>
       ) : null}
     </div>
@@ -621,7 +652,11 @@ export default function AskSurface({
   lead,
   onRunCommand,
   onApprove,
+  onStop,
+  onRetry,
 }: {
+  onStop?: () => void;
+  onRetry?: () => void;
   messages: UIMessage[];
   status: string;
   motionEnabled: boolean;
@@ -634,6 +669,7 @@ export default function AskSurface({
   // Only follow the stream while the reader is already at the bottom. Yanking
   // someone back down mid-scroll is the fastest way to make a stream unreadable.
   const pinned = useRef(true);
+  const [showLatest, setShowLatest] = useState(false);
 
   const last = messages[messages.length - 1];
   const lastIsAssistant = last?.role === "assistant";
@@ -655,13 +691,17 @@ export default function AskSurface({
     const el = scrollRef.current;
     if (!el) return;
     pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    setShowLatest(!pinned.current);
   };
 
   return (
+    <div className="relative flex flex-1 min-h-0 flex-col">
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3"
+      className="flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col gap-5"
+      role="region"
+      aria-label="Conversation"
       // The panel sets user-select: none so dragging it never selects text.
       // An answer you cannot copy is useless, so opt back in here.
       style={{ scrollbarWidth: "none", userSelect: "text", overscrollBehavior: "contain" }}
@@ -699,10 +739,24 @@ export default function AskSurface({
       </AnimatePresence>
 
       {status === "error" ? (
-        <div className="leading-5" style={{ fontSize: 12, color: C.muted }}>
-          something went wrong. try again, or press esc to go back.
+        <div role="alert" className="rounded-lg border p-3 leading-5" style={{ fontSize: 12, color: C.muted, borderColor: C.border }}>
+          couldn’t finish that response. you can try again.
+          {onRetry && <button type="button" onClick={(event) => { event.stopPropagation(); onRetry(); }} className="jd-pressable flex items-center gap-2 mt-2" style={{ color: C.accent, minHeight: 32 }}><RotateCcw size={12} />try again</button>}
         </div>
       ) : null}
+    </div>
+    {(showLatest || (busy && onStop)) && (
+      <div className="shrink-0 flex items-center justify-center gap-3 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
+        {showLatest && <button type="button" className="jd-pressable flex items-center gap-1.5" style={{ fontSize: 11, color: C.accent, minHeight: 32 }} onClick={(event) => {
+          event.stopPropagation();
+          pinned.current = true;
+          setShowLatest(false);
+          const el = scrollRef.current;
+          if (el) el.scrollTo({ top: el.scrollHeight, behavior: motionEnabled ? "smooth" : "instant" });
+        }}><ArrowDown size={12} />latest message</button>}
+        {busy && onStop && <button type="button" className="jd-pressable flex items-center gap-1.5" style={{ fontSize: 11, color: C.muted, minHeight: 32 }} onClick={(event) => { event.stopPropagation(); onStop(); }}><Square size={10} />stop response</button>}
+      </div>
+    )}
     </div>
   );
 }

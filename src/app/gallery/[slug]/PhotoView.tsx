@@ -1,22 +1,29 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import { imageSource } from "@/lib/galleryLoader";
 import { FALLBACK_WIDTH, FALLBACK_HEIGHT, type GalleryImage } from "@/lib/gallery";
 
-export default function PhotoView({ image, alt }: { image: GalleryImage; alt: string }) {
+export default function PhotoView({ image, alt, first }: { image: GalleryImage; alt: string; first: boolean }) {
+  const width = image.width ?? FALLBACK_WIDTH;
+  const height = image.height ?? FALLBACK_HEIGHT;
+  const ratio = (width / height).toFixed(4);
+
   return (
     <Image
-      {...imageSource(image)}
+      {...imageSource(image, undefined, first)}
       alt={alt}
-      width={image.width ?? FALLBACK_WIDTH}
-      height={image.height ?? FALLBACK_HEIGHT}
+      width={width}
+      height={height}
       quality={92}
-      sizes="(max-width: 768px) 100vw, min(1440px, 92vw)"
+      sizes={`(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) min(calc(100vw - 48px), calc((100vh - 240px) * ${ratio})), min(calc(100vw - 144px), calc((100vh - 146px) * ${ratio}))`}
       priority
+      fetchPriority="high"
       placeholder={image.blurDataURL ? "blur" : "empty"}
       blurDataURL={image.blurDataURL}
-      className="h-auto w-auto max-h-[calc(100dvh-4rem-8.5rem)] max-w-full rounded-[4px] object-contain"
+      style={{ "--ratio": ratio } as CSSProperties}
+      className="jd-photo-image"
     />
   );
 }

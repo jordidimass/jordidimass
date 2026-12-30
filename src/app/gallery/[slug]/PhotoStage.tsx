@@ -1,31 +1,27 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { slugFromKey, type GalleryImage } from "@/lib/gallery";
+import { ArrowLeft, ArrowRight, LayoutGrid } from "lucide-react";
+import { indexFromPath, photoName, slugFromKey, type GalleryImage } from "@/lib/gallery";
 import DownloadButton from "./DownloadButton";
 import PhotoView from "./PhotoView";
 
 type Dir = "next" | "prev";
 
-function label(key: string) {
-  return key.replace(/\.[^.]+$/, "");
-}
-
-function indexFromPath(images: GalleryImage[], pathname: string) {
-  const slug = decodeURIComponent(pathname.split("/").filter(Boolean).pop() ?? "");
-  return images.findIndex((img) => slugFromKey(img.key) === slug);
+function isStill() {
+  return document.documentElement.getAttribute("data-motion") === "off"
+    || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export default function PhotoStage({ images }: { images: GalleryImage[] }) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
-  const photoRef = useRef<HTMLDivElement>(null);
   const latest = useRef<string | null>(null);
   const fromBrowser = useRef(false);
   const indexRef = useRef(0);
-  const [frameWidth, setFrameWidth] = useState<number | null>(null);
   const [swap, setSwap] = useState<Dir | null>(null);
   const [pressed, setPressed] = useState<Dir | null>(null);
   const pressedTimer = useRef<number | null>(null);
@@ -33,8 +29,9 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
   indexRef.current = index;
 
   const image = images[index];
-  const prevIndex = index > 0 ? index - 1 : null;
-  const nextIndex = index < images.length - 1 ? index + 1 : null;
+  const [opened] = useState(image?.key);
+  const prevIndex = images.length > 1 ? (index - 1 + images.length) % images.length : null;
+  const nextIndex = images.length > 1 ? (index + 1) % images.length : null;
 
   useEffect(() => {
     const onPop = () => {
@@ -57,28 +54,6 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
     setIndex(i);
   }, [pathname, images]);
 
-  useLayoutEffect(() => {
-    const photo = photoRef.current;
-    const img = photo?.querySelector("img");
-    if (!photo) return;
-    const measure = () => {
-      const node = photo.querySelector("img");
-      const width = node?.getBoundingClientRect().width ?? 0;
-      if (width > 0) setFrameWidth(width);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(photo);
-    if (img) {
-      ro.observe(img);
-      img.addEventListener("load", measure);
-    }
-    return () => {
-      ro.disconnect();
-      img?.removeEventListener("load", measure);
-    };
-  }, [image?.key]);
-
   function go(next: number, dir: Dir) {
     const href = `/gallery/${slugFromKey(images[next].key)}`;
     fromBrowser.current = false;
@@ -96,13 +71,11 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
 
   useEffect(() => {
     if (!image) return;
-    document.title = `${label(image.key)} — gallery | Jordi Dimas`;
+    document.title = `${photoName(image.key)} — gallery | Jordi Dimas`;
   }, [image]);
 
   function press(dir: Dir) {
-    const reduce = document.documentElement.getAttribute("data-motion") === "off"
-      || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    if (isStill()) return;
     setPressed(dir);
     if (pressedTimer.current) window.clearTimeout(pressedTimer.current);
     pressedTimer.current = window.setTimeout(() => setPressed(null), 160);
@@ -136,102 +109,69 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
 
   if (!image) return null;
 
-  const frameStyle = frameWidth ? { width: frameWidth } : undefined;
-  const alt = label(image.key);
+  const alt = photoName(image.key);
+
+  function step(dir: Dir, to: number | null) {
+    const Arrow = dir === "prev" ? ArrowLeft : ArrowRight;
+    const face = (
+      <>
+        <Arrow className="jd-photo-icon" strokeWidth={1.75} aria-hidden />
+        <span className="jd-photo-word" aria-hidden>
+          {dir === "prev" ? "← prev" : "next →"}
+        </span>
+      </>
+    );
+    if (to === null) {
+      return <span className="jd-photo-step opacity-30" aria-hidden>{face}</span>;
+    }
+    return (
+      <Link
+        href={`/gallery/${slugFromKey(images[to].key)}`}
+        scroll={false}
+        data-dir={dir}
+        data-pressed={pressed === dir ? "true" : undefined}
+        style={pressed === dir ? { transform: "scale(0.97)" } : undefined}
+        aria-label={`${dir} photograph`}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          press(dir);
+        }}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          go(to, dir);
+        }}
+        className="photo-nudge jd-photo-step"
+      >
+        {face}
+      </Link>
+    );
+  }
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] flex-col overflow-hidden">
-      <div className="shrink-0 px-8">
-      <nav
-        className="mx-auto grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center pb-3 pt-6"
-        aria-label="Photograph"
-      >
-          <Link
-            href="/gallery"
-            data-dir="back"
-            className="photo-nudge justify-self-start text-xs tracking-widest text-brand-muted lowercase focus-visible:text-brand-accent focus-visible:outline-none"
-          >
-            ← gallery
-          </Link>
-          <span className="px-4 text-xs tabular-nums text-brand-muted">
-            {index + 1} / {images.length}
-          </span>
-          <div className="flex items-center justify-end gap-5">
-            {prevIndex !== null ? (
-              <Link
-                href={`/gallery/${slugFromKey(images[prevIndex].key)}`}
-                scroll={false}
-                data-dir="prev"
-                data-pressed={pressed === "prev" ? "true" : undefined}
-                style={pressed === "prev" ? { transform: "scale(0.97)" } : undefined}
-                aria-label="previous photograph"
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  press("prev");
-                }}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  go(prevIndex, "prev");
-                }}
-                className="photo-nudge text-xs tracking-widest text-brand-muted lowercase focus-visible:text-brand-accent focus-visible:outline-none"
-              >
-                ← prev
-              </Link>
-            ) : (
-              <span className="text-xs tracking-widest text-brand-muted/30 lowercase" aria-hidden>
-                ← prev
-              </span>
-            )}
-            {nextIndex !== null ? (
-              <Link
-                href={`/gallery/${slugFromKey(images[nextIndex].key)}`}
-                scroll={false}
-                data-dir="next"
-                data-pressed={pressed === "next" ? "true" : undefined}
-                style={pressed === "next" ? { transform: "scale(0.97)" } : undefined}
-                aria-label="next photograph"
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  press("next");
-                }}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  go(nextIndex, "next");
-                }}
-                className="photo-nudge text-xs tracking-widest text-brand-muted lowercase focus-visible:text-brand-accent focus-visible:outline-none"
-              >
-                next →
-              </Link>
-            ) : (
-              <span className="text-xs tracking-widest text-brand-muted/30 lowercase" aria-hidden>
-                next →
-              </span>
-            )}
-          </div>
-      </nav>
+    <div className="jd-photo" style={{ "--letters": alt.length } as CSSProperties}>
+      <h1 key={alt} className="jd-display jd-photo-title jd-focus" data-swap={swap ?? undefined}>
+        {alt}
+      </h1>
+
+      <div key={image.key} className={`jd-photo-frame ${swap ? `photo-swap-${swap}` : ""}`}>
+        <PhotoView image={image} alt={alt} first={image.key === opened} />
       </div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-4 sm:px-8">
-        <div className="flex max-h-full w-full max-w-[1440px] flex-col items-center">
-          <div ref={photoRef} className="flex min-h-0 w-full items-center justify-center">
-            <div key={image.key} className={`flex w-fit max-w-full ${swap ? `photo-swap-${swap}` : ""}`}>
-              <PhotoView image={image} alt={alt} />
-            </div>
-          </div>
-
-          <footer
-            className="mt-3 flex max-w-full shrink-0 items-center justify-center gap-3"
-            style={frameStyle}
-          >
-            <p className="text-balance text-center text-sm font-light tracking-widest text-brand-text lowercase">
-              {alt}
-            </p>
-            <DownloadButton url={image.url} filename={image.key} />
-          </footer>
+      <nav className="jd-photo-bar" aria-label="Photograph">
+        <Link href="/gallery" data-dir="back" aria-label="all photographs" className="photo-nudge jd-corner jd-photo-back">
+          <LayoutGrid className="jd-photo-icon" strokeWidth={1.75} aria-hidden />
+          <span className="jd-photo-word" aria-hidden>← gallery</span>
+        </Link>
+        <div className="jd-photo-steps">
+          {step("prev", prevIndex)}
+          {step("next", nextIndex)}
         </div>
-      </div>
+        <span className="jd-photo-count">
+          {index + 1} / {images.length}
+        </span>
+        <DownloadButton url={image.url} filename={image.key} />
+      </nav>
     </div>
   );
 }

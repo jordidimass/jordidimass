@@ -1,0 +1,200 @@
+.player {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  color: var(--color-brand-text);
+  font-size: 14px;
+}
+.player button { cursor: pointer; }
+.player button:focus-visible,
+.seek:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
+
+.line {
+  position: absolute;
+  right: 72px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  max-width: min(420px, calc(100vw - 160px));
+  font-size: 15px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+.toggle { display: grid; place-items: center; flex: none; width: 36px; height: 44px; }
+.name { min-width: 0; height: 44px; }
+.name span {
+  display: block;
+  overflow: hidden;
+  margin-top: 5px;
+  padding-bottom: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--color-ember) calc(var(--played) * 100%),
+    var(--color-hair) calc(var(--played) * 100%)
+  ) 0 100% / 100% 1px no-repeat;
+  text-overflow: ellipsis;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+.name i { margin-left: 6px; color: var(--color-brand-muted); font-style: normal; font-weight: 400; }
+
+.falloff {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  height: 72px;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-brand-bg) 86%, transparent) 60%);
+  mask-image: linear-gradient(transparent, #000 55%);
+}
+
+.panel {
+  position: absolute;
+  right: 72px;
+  bottom: 24px;
+  width: 340px;
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 0;
+  border: 1px solid var(--color-hair);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-brand-bg) 96%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.25);
+  pointer-events: auto;
+}
+.top { display: flex; align-items: center; gap: 18px; }
+.artist { flex: 1; min-width: 0; overflow: hidden; color: var(--color-brand-muted); text-overflow: ellipsis; text-transform: lowercase; white-space: nowrap; }
+
+.word {
+  padding: 4px 0;
+  color: var(--color-brand-muted);
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 5px;
+  transition: color 160ms var(--ease-out), text-decoration-color 160ms var(--ease-out);
+}
+.word[aria-pressed="true"] { color: inherit; text-decoration-color: var(--color-ember); }
+.first { margin-left: auto; }
+
+.song {
+  margin: 14px 0 8px -0.03em;
+  font-size: 34px;
+  line-height: 1;
+  text-transform: lowercase;
+  text-wrap: balance;
+}
+.song span { display: block; animation: focus 500ms var(--ease-out) both; }
+@keyframes focus {
+  from { filter: blur(10px); opacity: 0; }
+}
+
+.seek {
+  position: relative;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+}
+.seek::before,
+.seek::after { content: ""; position: absolute; }
+.seek::before {
+  inset: 11.5px 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--color-ember) calc(var(--played) * 100%),
+    var(--color-hair) calc(var(--played) * 100%)
+  );
+}
+.seek::after {
+  top: 9px;
+  left: calc(var(--played) * 100%);
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--color-ember);
+  transition: transform 160ms var(--ease-out);
+}
+.seek[data-scrubbing]::after { transform: scale(1.7); }
+.times { display: flex; justify-content: space-between; color: var(--color-brand-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.controls { display: flex; align-items: center; gap: 18px; margin: 10px 0 16px; }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; }
+.icon:first-child { margin-left: -8px; }
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 216px;
+  margin: 0 -22px;
+  padding: 0 22px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 44px), transparent);
+}
+.list > li { border-top: 1px solid color-mix(in srgb, var(--color-hair) 55%, transparent); }
+.list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 0;
+  line-height: 1.35;
+  text-align: left;
+  text-transform: lowercase;
+}
+.list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list button span:last-child { flex-shrink: 0; color: var(--color-brand-muted); font-size: 13px; }
+.list button[aria-current]::before {
+  content: "";
+  flex-shrink: 0;
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  margin-right: -6px;
+  border-radius: 50%;
+  background: var(--color-ember);
+}
+.list button[aria-current] span:first-of-type { flex: 1; }
+
+.scrim { position: fixed; inset: 0; z-index: 62; background: rgb(0 0 0 / 0.45); }
+@media (max-width: 768px) {
+  .falloff { height: 96px; }
+  .line {
+    right: 92px;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 164px);
+  }
+  .line .toggle { width: 44px; }
+}
+:global(html:has([data-photo-preview])) .falloff { display: none; }
+.player[data-mobile] .panel {
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.player[data-mobile] .word { padding: 12px 0; }
+.player[data-mobile] .icon { width: 44px; height: 44px; }
+.player[data-mobile] .icon:first-child { margin-left: -13px; }
+.player[data-mobile] .list { max-height: 252px; }
+.player[data-mobile] .list button { padding: 12px 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .name:hover span { background-image: linear-gradient(90deg, var(--color-ember) calc(var(--played) * 100%), currentColor calc(var(--played) * 100%)); }
+  .list button:hover span:first-of-type { text-decoration: underline 1px; text-underline-offset: 5px; }
+  .word:hover { color: inherit; text-decoration-color: currentColor; }
+}
+
+:global([data-motion="off"]) :is(.word, .seek::after) { transition: none; }
+:global([data-motion="off"]) .song span { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .song span { animation: none; }
+}

@@ -6,16 +6,14 @@ import { useMotionContext } from '@/components/MotionProvider';
 import XIcon from '@mui/icons-material/X';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import LinkedInIcon from '@mui/icons-material/LinkedIn';
-import InstagramIcon from '@mui/icons-material/Instagram';
-import TelegramIcon from '@mui/icons-material/Telegram';
+import HuggingFaceIcon from '@mui/icons-material/EmojiEmotions';
 import { Link } from '@/config/profile';
 
 const ICON_MAP = {
   'X.com': XIcon,
   'github.com': GitHubIcon,
   'linkedin.com': LinkedInIcon,
-  'instagram.com': InstagramIcon,
-  't.me': TelegramIcon,
+  'huggingface.co': HuggingFaceIcon,
 } as const;
 
 export function SocialIcons({ socials }: { socials: Link[] }) {

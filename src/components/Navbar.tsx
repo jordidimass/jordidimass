@@ -2,16 +2,18 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import SiteMark from '@/components/ui/SiteMark';
 
 const navItems = [
   { name: 'blog', href: '/blog' },
   { name: 'gallery', href: '/gallery' },
+  { name: 'craft', href: '/craft' },
   { name: 'about', href: '/about' },
-  { name: 'connect', href: '/connect' },
 ];
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [markPressed, setMarkPressed] = useState(false);
@@ -66,7 +68,8 @@ export default function Navbar() {
   return (
     <nav
       ref={navRef}
-      className={`fixed w-full top-0 transition-colors duration-300 ${
+      data-scrolled={isScrolled && !isOpen ? '' : undefined}
+      className={`jd-nav fixed w-full top-0 transition-colors duration-300 ${
         isOpen ? 'z-[70]' : 'z-50'
       } ${
         isScrolled && !isOpen
@@ -74,7 +77,7 @@ export default function Navbar() {
           : 'bg-transparent'
       }`}
     >
-      <div className="max-w-2xl mx-auto px-6 py-2 sm:px-6 lg:px-8">
+      <div className="jd-nav-frame max-w-2xl mx-auto px-6 py-2 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center">
             <Link
@@ -97,14 +100,17 @@ export default function Navbar() {
             </Link>
           </div>
           <div className="hidden md:block">
-            <div className="ml-10 flex items-center space-x-4">
+            <div className="ml-10 flex items-center space-x-4" data-nav-words>
               {navItems.map((item) => (
                 <Link
                   key={item.name}
                   href={item.href}
-                  className="text-brand-accent hover:text-brand-white px-3 py-2 rounded-md text-2xl font-medium font-serif"
+                  aria-current={pathname === item.href ? 'page' : pathname?.startsWith(`${item.href}/`) ? 'true' : undefined}
+                  className="jd-nav-link text-brand-accent hover:text-brand-white px-3 py-2 rounded-md text-2xl font-medium font-serif"
                 >
-                  {item.name}
+                  <span className="jd-roll">
+                    <span data-label={item.name}>{item.name}</span>
+                  </span>
                 </Link>
               ))}
             </div>
@@ -112,16 +118,16 @@ export default function Navbar() {
           <div className="md:hidden">
             <button
               onClick={() => setIsOpen(!isOpen)}
+              data-nav-words
               className="relative z-50 w-8 h-8 flex items-center justify-center focus:outline-none"
               aria-label="Toggle Menu"
+              aria-expanded={isOpen}
             >
-              <div className="relative flex overflow-hidden items-center justify-center w-[20px] h-[20px]">
-                <div className={`flex flex-col justify-between w-[20px] h-[20px] transform transition-transform duration-200 origin-center overflow-hidden ${isOpen ? 'translate-x-1.5' : ''}`}>
-                  <div className={`bg-brand-white h-[2px] w-7 transform transition-transform duration-200 origin-left ${isOpen ? 'rotate-[42deg] scale-x-[0.476] -translate-y-1' : ''}`}></div>
-                  <div className={`bg-brand-white h-[2px] w-7 rounded transition-opacity duration-200 ${isOpen ? 'opacity-0' : ''}`}></div>
-                  <div className={`bg-brand-white h-[2px] w-7 transform transition-transform duration-200 origin-left ${isOpen ? '-rotate-[42deg] scale-x-[0.476] translate-y-1' : ''}`}></div>
-                </div>
-              </div>
+              <span className="flex h-[20px] w-[20px] flex-col justify-between">
+                <span className={`h-[2px] w-full bg-brand-white transition-transform duration-200 ${isOpen ? 'translate-y-[9px] rotate-45' : ''}`} />
+                <span className={`h-[2px] w-full bg-brand-white transition-opacity duration-200 ${isOpen ? 'opacity-0' : ''}`} />
+                <span className={`h-[2px] w-full bg-brand-white transition-transform duration-200 ${isOpen ? '-translate-y-[9px] -rotate-45' : ''}`} />
+              </span>
             </button>
           </div>
         </div>
@@ -129,7 +135,7 @@ export default function Navbar() {
 
       {isOpen && (
         <div 
-          className="fixed inset-0 z-40 bg-brand-bg/40 backdrop-blur-sm shadow-lg md:hidden"
+          className="jd-menu fixed inset-0 z-40 bg-brand-bg/40 backdrop-blur-sm shadow-lg md:hidden"
         >
           <div className="flex items-center justify-center min-h-screen">
             <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
@@ -138,7 +144,7 @@ export default function Navbar() {
                   key={item.name}
                   href={item.href}
                   onClick={() => setIsOpen(false)} 
-                  className="text-brand-accent hover:text-brand-white block px-3 py-2 rounded-md text-6xl font-medium text-center font-serif"
+                  className="jd-menu-link text-brand-accent hover:text-brand-white block px-3 py-2 rounded-md text-6xl font-medium text-center font-serif"
                 >
                   {item.name}
                 </Link>

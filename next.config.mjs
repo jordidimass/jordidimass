@@ -14,7 +14,11 @@ const nextConfig = {
   },
   experimental: {
     inlineCss: true,
+    turbopackFileSystemCacheForDev: false,
     optimizePackageImports: ['@mui/icons-material', 'lucide-react', 'motion', '@react-three/drei'],
+  },
+  async redirects() {
+    return [{ source: '/connect', destination: '/about#find-me', permanent: true }];
   },
   async headers() {
     return [
