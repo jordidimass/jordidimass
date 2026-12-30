@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMotionContext } from "@/components/MotionProvider";
 import { useTheme } from "@/components/ThemeProvider";
 import { useEdition } from "@/hooks/useEdition";
-import type { LightField, Scene, Shape } from "./lightField";
+import type { Box, LightField, Scene, Shape } from "./lightField";
 import styles from "./light.module.css";
 
 /** From this width the light sits beside the words; below it, above them. */
@@ -16,13 +16,30 @@ export default function Light({ shape }: { shape: Shape }) {
   return useEdition() === "spectral" ? <Lit shape={shape} /> : null;
 }
 
+/** Where the nav's words sit over the light before any scrolling. */
+function navBox(root: HTMLElement): Box {
+  const top = root.getBoundingClientRect().top + window.scrollY;
+  const boxes = [...document.querySelectorAll("[data-nav-words]")]
+    .map((element) => element.getBoundingClientRect())
+    .filter((box) => box.width > 0);
+  if (!boxes.length) return { left: -9999, top: -9999, right: -9999, bottom: -9999 };
+  return {
+    left: Math.min(...boxes.map((box) => box.left)),
+    top: Math.min(...boxes.map((box) => box.top)) - top,
+    right: Math.max(...boxes.map((box) => box.right)),
+    bottom: Math.max(...boxes.map((box) => box.bottom)) - top,
+  };
+}
+
 function compose(root: HTMLElement): Omit<Scene, "shape" | "dark" | "moving"> {
   const width = root.offsetWidth;
   const height = root.offsetHeight;
   const copy = root.parentElement?.querySelector<HTMLElement>("[data-copy]");
+  const nav = navBox(root);
 
   if (width >= BESIDE) {
     return {
+      nav,
       x: width * 0.715,
       y: height * 0.47,
       unit: Math.min(width * 0.62, height, 980),
@@ -34,6 +51,7 @@ function compose(root: HTMLElement): Omit<Scene, "shape" | "dark" | "moving"> {
   }
   const sky = copy ? copy.offsetTop : height * 0.5;
   return {
+    nav,
     x: width * 0.6,
     y: Math.max((NAV + sky) / 2, 130),
     unit: Math.min(Math.max(sky * 1.05, 260), 620),

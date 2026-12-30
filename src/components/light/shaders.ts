@@ -68,7 +68,7 @@ export const PRINT = `
 precision highp float;
 uniform sampler2D uForm,uGlyphs;
 uniform vec2 uRes,uAt,uLens,uCell,uGrid;
-uniform vec4 uCopy;
+uniform vec4 uCopy,uNav;
 uniform float uScale,uUnit,uDark,uFocus,uTime,uLensOn,uSide,uBodies,uRamp;
 
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -81,20 +81,29 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float body(vec2 p,vec2 c,vec2 r,float a){return smoothstep(1.,0.,length(rot(a)*(p-c)/r));}
 vec4 cellAt(vec2 px){return texture2D(uForm,px/(uCell*uGrid));}
 
-/* a dark spectrum, from 0 to 1: dried blood, plum, bruised violet, ultramarine, ink */
-vec3 spectrum(float x){
-  vec3 c=mix(vec3(.36,.055,.045),vec3(.27,.045,.13),smoothstep(0.,.28,x));
-  c=mix(c,vec3(.17,.07,.29),smoothstep(.22,.50,x));
-  c=mix(c,vec3(.075,.115,.36),smoothstep(.45,.75,x));
-  return mix(c,vec3(.03,.045,.12),smoothstep(.72,1.,x));
+/* colour the way a thin film gives it: it depends on thickness, not on order */
+vec3 film(float x){
+  vec3 c=.5+.5*cos(6.2832*(x+vec3(.0,.30,.58)));
+  return c*c*vec3(1.,.62,1.15);
 }
 
-/* a streak of light split by glass; a is how much of it there is */
-vec4 streak(vec2 p,vec2 c,vec2 r,float a,float split){
-  vec2 q=rot(a)*(p-c);
-  float reach=r.x+split;
-  float there=exp(-q.x*q.x/(reach*reach)-q.y*q.y/(r.y*r.y));
-  return vec4(spectrum(q.x/reach*.5+.5),1.)*there;
+/*
+ * Clear dark glass seen side on. u runs -1 to 1 across it, along follows its
+ * length. The body stays nearly empty; the edges catch light in broken pieces.
+ * rgb: light it catches, a: how much glass is there.
+ */
+vec4 glass(float along,float u,float turn){
+  float slow=uTime*.000012;
+  float body=smoothstep(1.1,.82,abs(u));
+  float side=smoothstep(-.7,.7,u)*3.;
+  float edge=(abs(u)-.86)/.155;
+  edge=exp(-edge*edge);
+  float caught=smoothstep(.38,.80,noise(vec2(along*9.+side,side+slow)));
+  float thick=noise(vec2(along*5.+side*.5,4.+slow))+turn;
+  vec3 light=edge*(film(thick*1.7+u*.3)*caught*.95+vec3(.80,.90,1.)*(.07+.50*caught*caught*caught));
+  float inner=noise(vec2(along*13.,u*1.1+along*4.+slow));
+  light+=body*film(inner*2.1+.2)*smoothstep(.56,.86,inner)*.30;
+  return vec4(light,body);
 }
 
 /* a few four-point glints that hold still and slowly breathe */
@@ -150,7 +159,7 @@ void main(){
   vec3 ember=vec3(1.,.353,.122),amber=vec3(1.,.72,.38),cream=vec3(1.,.93,.80);
   vec3 ultra=vec3(.122,.247,.561),violet=vec3(.36,.22,.46),black=vec3(.043,.047,.063);
 
-  vec3 col=mix(ground,amber,aura*mix(.80,.46,uDark)*mix(.55,1.,uFocus));
+  vec3 col=mix(ground,amber,aura*mix(.80,.27,uDark)*mix(.55,1.,uFocus));
   vec3 shade=mix(violet,ultra,smoothstep(.12,.55,dusk));
   shade=mix(shade,mix(black,ultra*.42,uDark),smoothstep(.55,1.,dusk)*mix(.95,.7,uDark));
   col=mix(col,shade,smoothstep(0.,.62,dusk)*mix(.94,.86,uDark));
@@ -175,24 +184,28 @@ void main(){
   col=mix(col,mix(loose,dense,form.a),glyph*mix(.85,.95,form.a)*uFocus*(1.-lens*.85)*mix(clear,1.,form.a));
 
   /* shine */
-  float t=uTime*.00003;
-  vec2 axis=vec2(uSide*.80,-.60);
-  float slant=.30*uSide;
-  vec4 s=streak(p,axis*.44+vec2(.02,.05),vec2(.070,.013),slant,.046)*(.62+.12*sin(t*3.1));
-  s+=streak(p,axis*.52+vec2(-.05,-.01),vec2(.095,.019),slant,.064)*(.68+.12*sin(t*2.3+1.));
-  s+=streak(p,axis*.60+vec2(.04,.03),vec2(.048,.010),slant,.034)*(.50+.12*sin(t*3.7+2.));
-  s+=streak(p,-axis*.50+vec2(.06,.02),vec2(.080,.015),slant,.052)*(.42+.10*sin(t*2.7+4.));
-  s+=streak(p,-axis*.66,vec2(.045,.022),slant,.020)*(.30+.08*sin(t*2.1+5.));
-
+  float shown=uFocus*mix(clear,1.,.12);
   vec2 rim=p-vec2(-uSide*.06,-.12);
-  float ang=atan(rim.y,rim.x)-(1.75+.18*sin(t));
-  /* the rim of the glass */
-  s*=mix(.38,1.,uDark);
-  float across=(.618-length(rim))/mix(.022,.034,uDark)+.5;
-  s+=vec4(spectrum(across),1.)*smoothstep(0.,.22,across)*smoothstep(1.,.70,across)*pow(max(cos(ang),0.),mix(6.,4.,uDark))*mix(.72,.95,uDark);
+  float ang=atan(rim.y,rim.x);
 
-  /* laid on like pigment: it covers the glow, it doesn't add to it */
-  col=mix(col,s.rgb/max(s.a,.001),clamp(s.a*1.1,0.,.9)*uFocus*mix(clear,1.,.12));
+  /* near the pointer the glass wakes: it leans over, turns its colours, breaks into dots */
+  vec2 hand=(uLens-uAt)/uUnit,reach=p-hand;
+  float near=uLensOn*exp(-dot(reach,reach)*34.);
+  float lean=clamp(length(hand-vec2(-uSide*.06,-.12))-.612,-.05,.05)*near;
+  vec4 glassy=glass(ang*.618,(length(rim)-.612-lean)/.017,near*.09)*pow(max(cos(ang-1.75),0.),2.2);
+
+  /* and it stays out of the way of the words in the nav */
+  vec2 word=max(max(uNav.xy-px,px-uNav.zw),0.)/uScale;
+  float quiet=mix(.05,1.,smoothstep(0.,110.,length(word)));
+  glassy*=shown*quiet*mix(.46,.80,near);
+  float grain=smoothstep(.08,-.08,cellD-sqrt(clamp(max(glassy.r,max(glassy.g,glassy.b))*1.6,0.,1.))*.60);
+  glassy.rgb*=mix(1.,mix(.25,1.25,grain),lens);
+
+  /* on black it is light; on paper it is a shadow with the same colours in it */
+  float solid=clamp(glassy.a,0.,1.),caught=max(glassy.r,max(glassy.g,glassy.b));
+  vec3 night=mix(col,col*.45+vec3(.014,.018,.028),solid*.75)+glassy.rgb*.80;
+  vec3 paper=mix(col*(1.-solid*.10),glassy.rgb/max(caught,.001)*.52,clamp(caught*.72,0.,.72));
+  col=mix(paper,night,uDark);
 
   col+=sparkle(p+.3)*smoothstep(.95,.12,d)*uFocus*mix(clear,1.,.12)*mix(.6,.95,uDark);
 

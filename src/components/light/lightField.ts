@@ -20,6 +20,8 @@ export type Scene = {
   bodies: number;
   /** Where words are. Dark bodies and shine thin out before they reach them. */
   clearing: Box;
+  /** The nav's words. The glass goes quiet around them. */
+  nav: Box;
   dark: boolean;
   /** false holds one finished frame. */
   moving: boolean;
@@ -211,6 +213,7 @@ export async function createLightField(
     const y = (height - scene.y) * scale;
     const unit = scene.unit * scale;
     const box = scene.clearing;
+    const { nav } = scene;
 
     forms.reverse();
     const [form, before] = forms;
@@ -242,6 +245,7 @@ export async function createLightField(
     gl.uniform2f(u("uCell"), cell.width, cell.height);
     gl.uniform2f(u("uGrid"), grid.columns, grid.rows);
     gl.uniform4f(u("uCopy"), box.left * scale, (height - box.bottom) * scale, box.right * scale, (height - box.top) * scale);
+    gl.uniform4f(u("uNav"), nav.left * scale, (height - nav.bottom) * scale, nav.right * scale, (height - nav.top) * scale);
     gl.uniform1f(u("uScale"), scale);
     gl.uniform1f(u("uUnit"), unit);
     gl.uniform1f(u("uDark"), shade);

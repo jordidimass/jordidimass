@@ -120,7 +120,7 @@ export default function ShortcutsHelp() {
               key="panel"
               className={cn(
                 "fixed left-6 bottom-[84px] z-50 w-[320px]",
-                "rounded-xl border border-glass-border bg-glass backdrop-blur-md",
+                "rounded-xl border border-glass-border bg-brand-bg/95 backdrop-blur-md",
                 "shadow-[0_16px_56px_var(--color-scrim)]"
               )}
               initial={{ opacity: 0, y: 8, scale: 0.98 }}

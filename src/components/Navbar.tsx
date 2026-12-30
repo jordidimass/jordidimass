@@ -100,7 +100,7 @@ export default function Navbar() {
             </Link>
           </div>
           <div className="hidden md:block">
-            <div className="ml-10 flex items-center space-x-4">
+            <div className="ml-10 flex items-center space-x-4" data-nav-words>
               {navItems.map((item) => (
                 <Link
                   key={item.name}
@@ -116,6 +116,7 @@ export default function Navbar() {
           <div className="md:hidden">
             <button
               onClick={() => setIsOpen(!isOpen)}
+              data-nav-words
               className="relative z-50 w-8 h-8 flex items-center justify-center focus:outline-none"
               aria-label="Toggle Menu"
               aria-expanded={isOpen}
