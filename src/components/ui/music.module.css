@@ -1,0 +1,224 @@
+/* The rim the light has: clear glass that catches colour in a few places. */
+.player {
+  --rim: conic-gradient(
+    from 200deg,
+    var(--color-hair) 0 6%, #5566ff 11%, var(--color-hair) 18% 40%,
+    #9a5cff 45%, #ff6a55 49%, var(--color-hair) 56% 78%,
+    #4fb4d8 85%, var(--color-hair) 92%
+  );
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  color: var(--color-brand-text);
+  font-size: 14px;
+}
+.player button { cursor: pointer; }
+.player button:focus-visible,
+.seek:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
+
+.panel::before,
+.ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--rim);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* ── Closed ── in the margin, centred over the terminal icon */
+.dock {
+  position: absolute;
+  right: 17px;
+  bottom: 66px;
+  display: flex;
+  align-items: center;
+}
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-brand-bg) 88%, transparent);
+  pointer-events: auto;
+}
+.ring svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: var(--color-ember); stroke-width: 1.5; }
+
+.label {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  max-width: 300px;
+  margin-right: 6px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-brand-bg) 94%, transparent);
+  text-align: right;
+  opacity: 0;
+  filter: blur(8px);
+  transition: opacity 220ms var(--ease-out), filter 320ms var(--ease-out);
+}
+.label span:first-child { font-size: 22px; line-height: 1; text-transform: lowercase; }
+.label span:last-child { color: var(--color-brand-muted); font-size: 13px; line-height: 1; text-transform: lowercase; }
+.dock[data-introducing] .label,
+.dock:has(:focus-visible) .label { opacity: 1; filter: blur(0); pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) {
+  .dock:hover .label { opacity: 1; filter: blur(0); pointer-events: auto; }
+}
+/* No hover to ask with, so on larger touch screens the name stays. */
+@media (hover: none) {
+  .player:not([data-mobile]) .label { opacity: 1; filter: blur(0); pointer-events: auto; }
+}
+
+/* ── Open ── on the page's right edge, the tools beside it */
+.panel {
+  position: absolute;
+  right: 72px;
+  bottom: 24px;
+  width: 360px;
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-brand-bg) 95%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.35);
+  pointer-events: auto;
+}
+.top { display: flex; align-items: center; gap: 18px; }
+.artist { flex: 1; min-width: 0; overflow: hidden; color: var(--color-brand-muted); text-overflow: ellipsis; text-transform: lowercase; white-space: nowrap; }
+
+.word {
+  padding: 4px 0;
+  color: var(--color-brand-muted);
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 5px;
+  transition: color 160ms var(--ease-out), text-decoration-color 160ms var(--ease-out);
+}
+.word[aria-pressed="true"] { color: inherit; text-decoration-color: var(--color-ember); }
+.first { margin-left: auto; }
+
+/* Two lines are always kept, so the panel holds still between songs. */
+.song {
+  display: flex;
+  align-items: flex-end;
+  height: 98px;
+  margin: 6px 0 12px -0.03em;
+  font-size: 46px;
+  line-height: 0.95;
+  text-transform: lowercase;
+  text-wrap: balance;
+}
+.song[data-long] { font-size: 32px; }
+.song span { padding-bottom: 0.12em; animation: focus 500ms var(--ease-out) both; }
+@keyframes focus {
+  from { filter: blur(10px); opacity: 0; }
+}
+
+.seek {
+  position: relative;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+}
+.seek::before,
+.seek::after { content: ""; position: absolute; }
+.seek::before {
+  inset: 11.5px 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--color-ember) calc(var(--played) * 100%),
+    var(--color-hair) calc(var(--played) * 100%)
+  );
+}
+.seek::after {
+  top: 9px;
+  left: calc(var(--played) * 100%);
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--color-ember);
+  box-shadow: 0 0 12px 2px color-mix(in srgb, var(--color-ember) 55%, transparent);
+  transition: transform 160ms var(--ease-out);
+}
+.seek[data-scrubbing]::after { transform: scale(1.7); }
+.times { display: flex; justify-content: space-between; color: var(--color-brand-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.controls { display: flex; align-items: center; gap: 18px; margin: 10px 0 16px; }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; }
+.icon:first-child { margin-left: -8px; }
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 216px;
+  margin: 0 -22px;
+  padding: 0 22px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 44px), transparent);
+}
+.list > li { border-top: 1px solid color-mix(in srgb, var(--color-hair) 55%, transparent); }
+.list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 0;
+  line-height: 1.35;
+  text-align: left;
+  text-transform: lowercase;
+}
+.list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list button span:last-child { flex-shrink: 0; color: var(--color-brand-muted); font-size: 13px; }
+.list button[aria-current]::before {
+  content: "";
+  flex-shrink: 0;
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  margin-right: -6px;
+  border-radius: 50%;
+  background: var(--color-ember);
+}
+.list button[aria-current] span:first-of-type { flex: 1; }
+
+/* ── Small screens ── the ring stands by the ask button, the panel is a sheet */
+.scrim { position: fixed; inset: 0; z-index: 62; background: rgb(0 0 0 / 0.45); }
+.player[data-mobile] .dock { right: 84px; bottom: calc(26px + env(safe-area-inset-bottom)); }
+.player[data-mobile] .ring { width: 44px; height: 44px; }
+.player[data-mobile] .label { max-width: calc(100vw - 160px); }
+.player[data-mobile] .panel {
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 4px 4px 0 0;
+}
+.player[data-mobile] .word { padding: 12px 0; }
+.player[data-mobile] .icon { width: 44px; height: 44px; }
+.player[data-mobile] .icon:first-child { margin-left: -13px; }
+.player[data-mobile] .list { max-height: 252px; }
+.player[data-mobile] .list button { padding: 12px 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .word:hover { color: inherit; text-decoration-color: currentColor; }
+}
+
+:global([data-motion="off"]) :is(.label, .word, .seek::after) { transition: none; }
+:global([data-motion="off"]) .song span { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .song span { animation: none; }
+  .label { transition: opacity 160ms ease; }
+}

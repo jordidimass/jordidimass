@@ -9,21 +9,26 @@ import {
 } from "ai";
 import { motion, AnimatePresence } from "motion/react";
 import { X, SkipBack, SkipForward, Pause, ChevronDown } from "lucide-react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { TerminalIcon, type TerminalIconHandle } from "./TerminalIcon";
-import MusicPlayer from "./MusicPlayer";
 import AskSurface from "./AskSurface";
 import MobileAskDock from "./MobileAskDock";
 import { parseInlineLinks } from "./TerminalMarkdown";
 import { C, MONO } from "./vesper";
 import { profileData } from "@/config/profile";
 import { useMotionContext } from "@/components/MotionProvider";
+import { useEdition } from "@/hooks/useEdition";
 import { currentEdition, setEdition } from "@/lib/edition";
 import { isInternalRoute } from "@/lib/siteRoutes";
 import { slugFromKey } from "@/lib/gallery";
 import { execute, completionsFor, lookup, signature, type CommandContext, type OutputLine } from "@/lib/commands";
 import { EASE_OUT } from "@/lib/motion";
 import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
+
+// Neither is needed until something plays.
+const MusicPlayer = dynamic(() => import("./MusicPlayer"), { ssr: false });
+const LegacyMusicPlayer = dynamic(() => import("./LegacyMusicPlayer"), { ssr: false });
 
 // ─── Output lines ──────────────────────────────────────────────────────────────
 type TextLine = { id: number; type: "text"; text: string; dim?: boolean };
@@ -449,6 +454,7 @@ export default function FloatingTerminal() {
   const [remaining, setRemaining] = useState(0);
   const [duration, setDuration] = useState(0);
   const [musicStarted, setMusicStarted] = useState(false);
+  const Player = useEdition() === "legacy" ? LegacyMusicPlayer : MusicPlayer;
   const [playerExpanded, setPlayerExpanded] = useState(false);
   useEffect(() => {
     if (isOpen || !musicStarted) setPlayerExpanded(false);
@@ -1044,7 +1050,7 @@ export default function FloatingTerminal() {
             setIsOpen((o) => !o);
           }}
           className="jd-pressable fixed bottom-6 right-6 z-50 hover:text-neutral-200 transition-colors duration-200"
-          style={{ color: "rgba(255, 136, 0, 1)", lineHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+          style={{ color: "var(--color-ember)", lineHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
           aria-label="Toggle terminal"
         >
           <TerminalIcon ref={iconRef} size={22} />
@@ -1071,7 +1077,7 @@ export default function FloatingTerminal() {
 
       {/* ── Floating music player (hidden while the terminal panel is open) ── */}
       {musicStarted && !isOpen && (
-        <MusicPlayer
+        <Player
           playing={playing}
           trackKey={trackDisplay}
           progress={progress}

@@ -71,6 +71,7 @@
   --color-brand-subtle: #0b0c10;
   --color-brand-white: #ffffff;
   --color-hair: rgba(236, 231, 223, 0.28);
+  --color-ember: #ff5a1f;
   --color-glass: rgba(255, 255, 255, 0.05);
   --color-glass-border: rgba(255, 255, 255, 0.1);
   --color-glass-hairline: rgba(255, 255, 255, 0.08);
@@ -91,6 +92,7 @@
   --color-brand-subtle: #e6e1da;
   --color-brand-white: #0b0c10;
   --color-hair: rgba(11, 12, 16, 0.3);
+  --color-ember: #d4410e;
   --color-glass: rgba(11, 12, 16, 0.04);
   --color-glass-border: rgba(11, 12, 16, 0.14);
   --color-glass-hairline: rgba(255, 255, 255, 0.45);
@@ -102,6 +104,7 @@
 
 /* The palette before the light, for the legacy edition. */
 html[data-edition="legacy"] {
+  --color-ember: #ff8800;
   --color-hair: rgba(172, 139, 139, 0.45);
   --background: #111010;
   --foreground: #E8E0D8;
@@ -122,6 +125,7 @@ html[data-edition="legacy"] {
 }
 
 html[data-edition="legacy"][data-theme="light"] {
+  --color-ember: #ff8800;
   --background: #F3EEE7;
   --foreground: #1C1614;
 

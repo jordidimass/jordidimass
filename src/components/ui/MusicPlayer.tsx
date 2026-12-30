@@ -2,27 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Play, Pause, SkipBack, SkipForward, Shuffle, Repeat, Minus, X } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward } from "lucide-react";
 import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
 import { EASE_OUT } from "@/lib/motion";
 import { useScrollLock } from "@/hooks/useScrollLock";
-import { C } from "./vesper";
+import styles from "./music.module.css";
 
-const ENTER = { duration: 0.18, ease: EASE_OUT };
-const EXIT = { duration: 0.12, ease: EASE_OUT };
-
-function fmtTime(s: number) {
-  if (!isFinite(s) || isNaN(s)) return "0:00";
-  return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
-}
-
-export default function MusicPlayer({
-  playing, trackKey, progress, remaining, duration, shuffle, loop,
-  togglePlay, switchTrack, onSelectTrack, onToggleShuffle, onToggleLoop, onClose, seek,
-  isMobile, expanded, onExpandedChange, motionEnabled,
-}: {
+export type MusicPlayerProps = {
   playing: boolean;
   trackKey: TrackKey;
+  /** Percent, 0–100. */
   progress: number;
   remaining: number;
   duration: number;
@@ -39,67 +28,30 @@ export default function MusicPlayer({
   expanded: boolean;
   onExpandedChange: (next: boolean) => void;
   motionEnabled: boolean;
-}) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  useScrollLock(isMobile && expanded);
+};
 
-  useEffect(() => {
-    if (!expanded || isMobile) return;
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) onExpandedChange(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-    };
-  }, [expanded, isMobile, onExpandedChange]);
+const SEEK_STEP_S = 5;
+/** How long a new song introduces itself before folding back into the ring. */
+const INTRODUCE_MS = 4500;
+/** Longer names than this need the smaller size to stay on two lines. */
+const LONG_NAME = 30;
 
-  useEffect(() => {
-    if (!expanded) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onExpandedChange(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [expanded, onExpandedChange]);
+function fmtTime(s: number) {
+  if (!Number.isFinite(s)) return "0:00";
+  return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
+}
 
+function credits(key: TrackKey) {
+  const [artist, ...song] = TRACKS[key].title.split(" - ");
+  return { artist, song: song.join(" - ") };
+}
+
+function SeekLine({ progress, remaining, duration, seek }: Pick<MusicPlayerProps, "progress" | "remaining" | "duration" | "seek">) {
+  const lineRef = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const scrubbing = useRef(false);
 
-  const fractionAt = (clientX: number) => {
-    const el = barRef.current;
-    if (!el) return 0;
-    const rect = el.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-  };
-
-  const onScrubDown = (e: React.PointerEvent) => {
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    scrubbing.current = true;
-    setScrub(fractionAt(e.clientX));
-  };
-
-  const onScrubMove = (e: React.PointerEvent) => {
-    if (!scrubbing.current) return;
-    setScrub(fractionAt(e.clientX));
-  };
-
-  const onScrubUp = (e: React.PointerEvent) => {
-    if (!scrubbing.current) return;
-    scrubbing.current = false;
-    const fraction = fractionAt(e.clientX);
-    setScrub(fraction);
-    seek(fraction);
-  };
-
-  const played = scrub ?? (isFinite(progress) ? progress / 100 : 0);
-
+  // Hold the released position until the audio catches up with it.
   useEffect(() => {
     if (scrub === null || scrubbing.current) return;
     if (Math.abs(progress / 100 - scrub) < 0.015) {
@@ -110,265 +62,209 @@ export default function MusicPlayer({
     return () => clearTimeout(t);
   }, [progress, scrub]);
 
-  const elapsed = scrub !== null
-    ? scrub * duration
-    : Math.max(0, duration - remaining);
+  const fractionAt = (clientX: number) => {
+    const rect = lineRef.current?.getBoundingClientRect();
+    return rect ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0;
+  };
 
-  const enter = motionEnabled ? ENTER : { duration: 0 };
-  const exit = motionEnabled ? EXIT : { duration: 0 };
-  const rise = motionEnabled ? 6 : 0;
+  const played = scrub ?? (Number.isFinite(progress) ? progress / 100 : 0);
+  const elapsed = scrub !== null ? scrub * duration : Math.max(0, duration - remaining);
 
-  const outerStyle: React.CSSProperties = isMobile
-    ? {
-        left: 0,
-        right: 0,
-        bottom: "calc(28px + env(safe-area-inset-bottom))",
-        padding: "0 16px",
-        display: "flex",
-        justifyContent: "center",
-      }
-    : { right: 24, bottom: 76, display: "flex", justifyContent: "flex-end" };
+  return (
+    <div>
+      <div
+        ref={lineRef}
+        className={styles.seek}
+        data-scrubbing={scrub !== null || undefined}
+        style={{ "--played": played } as React.CSSProperties}
+        role="slider"
+        tabIndex={0}
+        aria-label="Seek"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(played * 100)}
+        aria-valuetext={`${fmtTime(elapsed)} of ${fmtTime(duration)}`}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          scrubbing.current = true;
+          setScrub(fractionAt(e.clientX));
+        }}
+        onPointerMove={(e) => {
+          if (scrubbing.current) setScrub(fractionAt(e.clientX));
+        }}
+        onPointerUp={(e) => {
+          if (!scrubbing.current) return;
+          scrubbing.current = false;
+          const fraction = fractionAt(e.clientX);
+          setScrub(fraction);
+          seek(fraction);
+        }}
+        onPointerCancel={() => {
+          scrubbing.current = false;
+          setScrub(null);
+        }}
+        onKeyDown={(e) => {
+          const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!dir || !duration) return;
+          e.preventDefault();
+          seek(Math.min(1, Math.max(0, played + (dir * SEEK_STEP_S) / duration)));
+        }}
+      />
+      <div className={styles.times}>
+        <span>{fmtTime(elapsed)}</span>
+        <span>{fmtTime(duration)}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Closed, it is a glass ring in the page margin above the terminal icon.
+ * Open, it is a panel on the page's right edge, beside them both.
+ */
+export default function MusicPlayer({
+  playing, trackKey, progress, remaining, duration, shuffle, loop,
+  togglePlay, switchTrack, onSelectTrack, onToggleShuffle, onToggleLoop, onClose, seek,
+  isMobile, expanded, onExpandedChange, motionEnabled,
+}: MusicPlayerProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { artist, song } = credits(trackKey);
+  useScrollLock(isMobile && expanded);
+
+  const [introducing, setIntroducing] = useState(true);
+  useEffect(() => {
+    setIntroducing(true);
+    const t = setTimeout(() => setIntroducing(false), INTRODUCE_MS);
+    return () => clearTimeout(t);
+  }, [trackKey]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) onExpandedChange(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onExpandedChange(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [expanded, onExpandedChange]);
+
+  const enter = { duration: motionEnabled ? 0.28 : 0, ease: EASE_OUT };
+  const exit = { duration: motionEnabled ? 0.14 : 0, ease: EASE_OUT };
+  const away = motionEnabled
+    ? { opacity: 0, y: isMobile ? 24 : 6, filter: "blur(10px)" }
+    : { opacity: 0, y: 0, filter: "blur(0px)" };
 
   return (
     <>
       <AnimatePresence>
         {isMobile && expanded && (
           <motion.div
-            key="player-scrim"
-            className="fixed inset-0 z-[62]"
-            style={{ background: "rgba(0,0,0,0.45)" }}
+            key="scrim"
+            className={styles.scrim}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: exit }}
             transition={enter}
-            onClick={() => onExpandedChange(false)}
           />
         )}
       </AnimatePresence>
 
-      <div ref={rootRef} className="fixed z-[65] pointer-events-none" style={outerStyle}>
-        <AnimatePresence mode="wait" initial={false}>
-            {expanded ? (
-              <motion.div
-                key="panel"
-                initial={{ opacity: 0, y: rise }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: rise, transition: exit }}
-                transition={enter}
-                className="pointer-events-auto overflow-hidden"
-                style={{
-                  width: isMobile ? "100%" : 260,
-                  background: C.bg,
-                  border: `1px solid ${C.dim}`,
-                  borderRadius: 14,
-                  boxShadow: "0 18px 60px rgba(0,0,0,0.8)",
-                }}
-              >
-                <div
-                  className="flex items-center justify-between px-3 py-2.5"
-                  style={{ borderBottom: `1px solid ${C.border}` }}
-                >
-                  <span className="truncate" style={{ fontSize: 12, color: C.text, paddingRight: 8 }}>
-                    {TRACKS[trackKey].title}
-                  </span>
-                  <div className="flex items-center gap-1" style={{ flexShrink: 0 }}>
-                    <button
-                      onClick={() => onExpandedChange(false)}
-                      className="flex items-center justify-center"
-                      style={{ color: C.muted, width: isMobile ? 40 : 20, height: isMobile ? 40 : 20 }}
-                      aria-label="Minimize player"
-                    >
-                      <Minus size={13} />
-                    </button>
-                    <button
-                      onClick={onClose}
-                      className="flex items-center justify-center"
-                      style={{ color: C.muted, width: isMobile ? 40 : 20, height: isMobile ? 40 : 20 }}
-                      aria-label="Close player"
-                    >
-                      <X size={13} />
-                    </button>
-                  </div>
-                </div>
+      <div ref={rootRef} data-mobile={isMobile || undefined} className={styles.player}>
+        <AnimatePresence>
+          {expanded && (
+            <motion.section
+              key="panel"
+              aria-label="Music player"
+              className={styles.panel}
+              initial={away}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ ...away, transition: exit }}
+              transition={enter}
+            >
+              <header className={styles.top}>
+                <span className={styles.artist}>{artist}</span>
+                <button type="button" className={styles.word} onClick={() => onExpandedChange(false)} aria-label="Hide player">
+                  hide
+                </button>
+                <button type="button" className={styles.word} onClick={onClose} aria-label="Stop music and close player">
+                  stop
+                </button>
+              </header>
 
-                <div className="px-3 pt-2">
-                  <div
-                    onPointerDown={onScrubDown}
-                    onPointerMove={onScrubMove}
-                    onPointerUp={onScrubUp}
-                    onPointerCancel={onScrubUp}
-                    className="flex items-center cursor-pointer"
-                    style={{ height: isMobile ? 28 : 20, touchAction: "none" }}
-                    role="slider"
-                    aria-label="Seek"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(played * 100)}
-                    tabIndex={0}
-                  >
-                    <div
-                      ref={barRef}
-                      className="relative w-full"
-                      style={{
-                        height: scrub !== null ? 6 : 4,
-                        background: C.dim,
-                        borderRadius: 3,
-                        transition: "height 120ms var(--ease-out)",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: `${played * 100}%`,
-                          height: "100%",
-                          background: C.accent,
-                          borderRadius: 3,
-                        }}
-                      />
-                      <div
-                        aria-hidden
-                        style={{
-                          position: "absolute",
-                          top: "50%",
-                          left: `${played * 100}%`,
-                          width: 12,
-                          height: 12,
-                          marginLeft: -6,
-                          marginTop: -6,
-                          borderRadius: 999,
-                          background: C.accent,
-                          opacity: scrub !== null ? 1 : 0,
-                          transform: `scale(${scrub !== null ? 1 : 0.9})`,
-                          transition: "opacity 120ms var(--ease-out), transform 120ms var(--ease-out)",
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-between" style={{ fontSize: 10, color: C.muted }}>
-                    <span style={{ color: scrub !== null ? C.text : C.muted }}>{fmtTime(elapsed)}</span>
-                    <span>{fmtTime(duration)}</span>
-                  </div>
-                </div>
+              <p className={`jd-display ${styles.song}`} data-long={song.length > LONG_NAME || undefined}>
+                <span key={trackKey}>{song}</span>
+              </p>
 
-                <div className={`flex items-center justify-center ${isMobile ? "gap-7 py-2" : "gap-5 py-3"}`}>
-                  <button
-                    onClick={onToggleShuffle}
-                    className="flex items-center justify-center"
-                    style={{ color: shuffle ? C.accent : C.muted, width: isMobile ? 44 : 20, height: isMobile ? 44 : 20 }}
-                    aria-label={shuffle ? "Disable shuffle" : "Enable shuffle"}
-                    aria-pressed={shuffle}
-                  >
-                    <Shuffle size={14} />
-                  </button>
-                  <button
-                    onClick={() => switchTrack(-1)}
-                    className="flex items-center justify-center"
-                    style={{ color: C.muted, width: isMobile ? 44 : 20, height: isMobile ? 44 : 20 }}
-                    aria-label="Previous track"
-                  >
-                    <SkipBack size={15} />
-                  </button>
-                  <button
-                    onClick={togglePlay}
-                    className="jd-pressable flex items-center justify-center"
-                    style={{ color: C.accent, width: isMobile ? 44 : 22, height: isMobile ? 44 : 22 }}
-                    aria-label={playing ? "Pause" : "Play"}
-                  >
-                    {playing ? <Pause size={18} /> : <Play size={18} />}
-                  </button>
-                  <button
-                    onClick={() => switchTrack(1)}
-                    className="flex items-center justify-center"
-                    style={{ color: C.muted, width: isMobile ? 44 : 20, height: isMobile ? 44 : 20 }}
-                    aria-label="Next track"
-                  >
-                    <SkipForward size={15} />
-                  </button>
-                  <button
-                    onClick={onToggleLoop}
-                    className="flex items-center justify-center"
-                    style={{ color: loop ? C.accent : C.muted, width: isMobile ? 44 : 20, height: isMobile ? 44 : 20 }}
-                    aria-label={loop ? "Disable repeat" : "Enable repeat"}
-                    aria-pressed={loop}
-                  >
-                    <Repeat size={14} />
-                  </button>
-                </div>
+              <SeekLine progress={progress} remaining={remaining} duration={duration} seek={seek} />
 
-                <div style={{ borderTop: `1px solid ${C.border}` }} />
+              <div className={styles.controls}>
+                <button type="button" className={`jd-pressable ${styles.icon}`} onClick={() => switchTrack(-1)} aria-label="Previous track">
+                  <SkipBack size={17} strokeWidth={1.5} />
+                </button>
+                <button type="button" className={`jd-pressable ${styles.icon}`} onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
+                  {playing
+                    ? <Pause size={22} strokeWidth={0} fill="currentColor" />
+                    : <Play size={22} strokeWidth={0} fill="currentColor" />}
+                </button>
+                <button type="button" className={`jd-pressable ${styles.icon}`} onClick={() => switchTrack(1)} aria-label="Next track">
+                  <SkipForward size={17} strokeWidth={1.5} />
+                </button>
+                <button type="button" className={`${styles.word} ${styles.first}`} onClick={onToggleShuffle} aria-pressed={shuffle}>
+                  shuffle
+                </button>
+                <button type="button" className={styles.word} onClick={onToggleLoop} aria-pressed={loop}>
+                  repeat
+                </button>
+              </div>
 
-                <div className="overflow-y-auto" style={{ maxHeight: isMobile ? 200 : 176, scrollbarWidth: "none" }}>
-                  {TRACK_ORDER.map((key) => {
-                    const active = key === trackKey;
-                    return (
-                      <button
-                        key={key}
-                        onClick={() => onSelectTrack(key)}
-                        className="w-full flex items-center gap-2 px-3 text-left"
-                        style={{
-                          fontSize: isMobile ? 13 : 11,
-                          color: active ? C.accent : C.muted,
-                          minHeight: isMobile ? 40 : 26,
-                        }}
-                        onMouseEnter={(e) => { if (!active) e.currentTarget.style.color = C.text; }}
-                        onMouseLeave={(e) => { if (!active) e.currentTarget.style.color = C.muted; }}
-                      >
-                        <span style={{ width: 10, flexShrink: 0 }}>{active ? "▸" : ""}</span>
-                        <span className="truncate">{TRACKS[key].title}</span>
+              <ul className={`jd-dim-list ${styles.list}`}>
+                {TRACK_ORDER.map((key) => {
+                  const track = credits(key);
+                  return (
+                    <li key={key}>
+                      <button type="button" onClick={() => onSelectTrack(key)} aria-current={key === trackKey || undefined}>
+                        <span>{track.song}</span>
+                        <span>{track.artist}</span>
                       </button>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="pill"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: exit }}
-                transition={enter}
-                className="pointer-events-auto flex items-center overflow-hidden"
-                style={{
-                  padding: "6px 6px 6px 12px",
-                  maxWidth: isMobile ? "calc(100vw - 144px)" : 260,
-                  background: C.bg,
-                  border: `1px solid ${C.border}`,
-                  borderRadius: 999,
-                  boxShadow: "0 6px 24px rgba(0,0,0,0.55)",
-                }}
-              >
-                <button
-                  onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-                  className="jd-pressable"
-                  style={{ color: playing ? C.accent : C.muted, lineHeight: 0, flexShrink: 0 }}
-                  aria-label={playing ? "Pause" : "Play"}
-                >
-                  {playing ? <Pause size={11} /> : <Play size={11} />}
-                </button>
-                <button
-                  onClick={() => onExpandedChange(true)}
-                  className="flex items-center gap-2 min-w-0"
-                  style={{ flex: 1, marginLeft: 8 }}
-                  aria-label="Expand music player"
-                >
-                  <span className="truncate" style={{ fontSize: 11, color: C.muted }}>
-                    {TRACKS[trackKey].title}
-                  </span>
-                  {playing && (
-                    <span style={{ fontSize: 10, color: C.muted, flexShrink: 0 }}>{fmtTime(remaining)}</span>
-                  )}
-                </button>
-                <button
-                  onClick={onClose}
-                  style={{ color: C.muted, lineHeight: 0, flexShrink: 0, marginLeft: 8 }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = C.text)}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = C.muted)}
-                  aria-label="Close player"
-                >
-                  <X size={12} />
-                </button>
-              </motion.div>
-            )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </motion.section>
+          )}
         </AnimatePresence>
+
+        {!(isMobile && expanded) && (
+          <div className={styles.dock} data-introducing={(introducing && !expanded) || undefined}>
+            {!expanded && (
+              <button type="button" className={styles.label} onClick={() => onExpandedChange(true)} aria-label={`Open player: ${song} by ${artist}`}>
+                <span className="jd-display">{song}</span>
+                <span>{artist}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`jd-pressable ${styles.ring}`}
+              onClick={isMobile ? () => onExpandedChange(true) : togglePlay}
+              aria-label={isMobile ? "Open player" : playing ? "Pause" : "Play"}
+            >
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="16.5" pathLength={100} strokeDasharray={`${Number.isFinite(progress) ? progress : 0} 100`} />
+              </svg>
+              {playing
+                ? <Pause size={12} strokeWidth={0} fill="currentColor" />
+                : <Play size={12} strokeWidth={0} fill="currentColor" />}
+            </button>
+          </div>
+        )}
       </div>
     </>
   );
