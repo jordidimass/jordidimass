@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
   DefaultChatTransport,
@@ -14,6 +14,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { TerminalIcon, type TerminalIconHandle } from "./TerminalIcon";
 import AskSurface from "./AskSurface";
 import MobileAskDock from "./MobileAskDock";
+import MusicLine from "./MusicLine";
 import { parseInlineLinks } from "./TerminalMarkdown";
 import { C, MONO } from "./vesper";
 import { profileData } from "@/config/profile";
@@ -26,7 +27,6 @@ import { execute, completionsFor, lookup, signature, type CommandContext, type O
 import { EASE_OUT } from "@/lib/motion";
 import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
 
-// Neither is needed until something plays.
 const MusicPlayer = dynamic(() => import("./MusicPlayer"), { ssr: false });
 const LegacyMusicPlayer = dynamic(() => import("./LegacyMusicPlayer"), { ssr: false });
 
@@ -351,7 +351,12 @@ function InputRow({
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
-export default function FloatingTerminal() {
+export default function FloatingTerminal({ audioRef, openPlayer, onMounted }: {
+  audioRef: React.RefObject<HTMLAudioElement | null>;
+  openPlayer: boolean;
+  onMounted: () => void;
+}) {
+  useLayoutEffect(onMounted, [onMounted]);
   const pathname = usePathname();
   const router = useRouter();
   const { motionEnabled, toggleMotion } = useMotionContext();
@@ -446,19 +451,23 @@ export default function FloatingTerminal() {
   const swipeStartY = useRef<number | null>(null);
 
   // Audio — fully imperative, no src prop on <audio>
-  const audioRef = useRef<HTMLAudioElement>(null);
   const trackRef = useRef<TrackKey>(TRACK_ORDER[0]);
   const [trackDisplay, setTrackDisplay] = useState<TrackKey>(TRACK_ORDER[0]);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(() => audioRef.current?.paused === false);
   const [progress, setProgress] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [duration, setDuration] = useState(0);
   const [musicStarted, setMusicStarted] = useState(false);
-  const Player = useEdition() === "legacy" ? LegacyMusicPlayer : MusicPlayer;
+  const legacy = useEdition() === "legacy";
+  const Player = legacy ? LegacyMusicPlayer : MusicPlayer;
+  const [playerClosed, setPlayerClosed] = useState(false);
+  const playerShown = musicStarted || (!legacy && !playerClosed);
   const [playerExpanded, setPlayerExpanded] = useState(false);
+  const [playerOpened, setPlayerOpened] = useState(false);
+  useEffect(() => { if (playerExpanded) setPlayerOpened(true); }, [playerExpanded]);
   useEffect(() => {
-    if (isOpen || !musicStarted) setPlayerExpanded(false);
-  }, [isOpen, musicStarted]);
+    if (isOpen || !playerShown) setPlayerExpanded(false);
+  }, [isOpen, playerShown]);
   useEffect(() => { if (playing) setMusicStarted(true); }, [playing]);
   const [shuffle, setShuffle] = useState(false);
   const shuffleRef = useRef(false);
@@ -553,7 +562,6 @@ export default function FloatingTerminal() {
     window.addEventListener("open-terminal", handler);
     return () => window.removeEventListener("open-terminal", handler);
   }, []);
-
 
   // ── Global toggle: Cmd+Shift+K / Ctrl+Shift+K ───────────────────────────────
   useEffect(() => {
@@ -734,6 +742,15 @@ export default function FloatingTerminal() {
     audio.currentTime = fraction * audio.duration;
   }, []);
 
+  const expandPlayer = useCallback((next: boolean) => {
+    if (next) ensureAudioSrc();
+    setPlayerExpanded(next);
+  }, [ensureAudioSrc]);
+
+  useEffect(() => {
+    if (openPlayer) expandPlayer(true);
+  }, [openPlayer, expandPlayer]);
+
   const toggleShuffle = useCallback(() => setShuffle((s) => !s), []);
   const toggleLoop = useCallback(() => setLoop((l) => !l), []);
 
@@ -742,6 +759,7 @@ export default function FloatingTerminal() {
     if (audio) audio.pause();
     setPlaying(false);
     setMusicStarted(false);
+    setPlayerClosed(true);
   }, []);
 
   const commandCtx = useCallback((): CommandContext => ({
@@ -905,7 +923,6 @@ export default function FloatingTerminal() {
     return () => window.removeEventListener("terminal-run", handler);
   }, [run]);
 
-  // ── Music from the command palette: the player answers, not the terminal ─────
   useEffect(() => {
     const showPlayer = () => {
       setIsOpen(false);
@@ -1100,7 +1117,16 @@ export default function FloatingTerminal() {
       )}
 
       {/* ── Floating music player (hidden while the terminal panel is open) ── */}
-      {musicStarted && !isOpen && (
+      {!legacy && playerShown && !isOpen && !playerExpanded && (
+        <MusicLine
+          trackKey={trackDisplay}
+          playing={playing}
+          progress={progress}
+          onToggle={togglePlay}
+          onOpen={() => expandPlayer(true)}
+        />
+      )}
+      {(musicStarted || playerOpened) && playerShown && !isOpen && (
         <Player
           playing={playing}
           trackKey={trackDisplay}
@@ -1118,7 +1144,7 @@ export default function FloatingTerminal() {
           seek={seek}
           isMobile={isMobile}
           expanded={playerExpanded}
-          onExpandedChange={setPlayerExpanded}
+          onExpandedChange={expandPlayer}
           motionEnabled={motionEnabled}
         />
       )}
@@ -1192,7 +1218,6 @@ export default function FloatingTerminal() {
       </AnimatePresence>
 
       {/* Audio — no src prop, managed imperatively */}
-      <audio ref={audioRef} preload="none" />
     </>
   );
 }

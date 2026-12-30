@@ -10,7 +10,6 @@
 .player button:focus-visible,
 .seek:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
 
-/* ── Closed ── one line, level with the terminal's button */
 .line {
   position: absolute;
   right: 72px;
@@ -40,7 +39,6 @@
 }
 .name i { margin-left: 6px; color: var(--color-brand-muted); font-style: normal; font-weight: 400; }
 
-/* What the nav does at the top: the page falls out of focus under the words. */
 .falloff {
   position: fixed;
   inset: auto 0 0;
@@ -52,7 +50,6 @@
   mask-image: linear-gradient(transparent, #000 55%);
 }
 
-/* ── Open ── on the page's right edge */
 .panel {
   position: absolute;
   right: 72px;
@@ -165,17 +162,17 @@
 }
 .list button[aria-current] span:first-of-type { flex: 1; }
 
-/* ── Small screens ── the same line, beside the ask button; the panel is a sheet */
 .scrim { position: fixed; inset: 0; z-index: 62; background: rgb(0 0 0 / 0.45); }
-.player[data-mobile] .line {
-  right: 92px;
-  bottom: calc(30px + env(safe-area-inset-bottom));
-  max-width: calc(100vw - 164px);
+@media (max-width: 768px) {
+  .falloff { height: 96px; }
+  .line {
+    right: 92px;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 164px);
+  }
+  .line .toggle { width: 44px; }
 }
-@media (max-width: 768px) { .falloff { height: 96px; } }
-/* A previewed photograph brings its own ground. */
 :global(html:has([data-photo-preview])) .falloff { display: none; }
-.player[data-mobile] .toggle { width: 44px; }
 .player[data-mobile] .panel {
   right: 0;
   bottom: 0;

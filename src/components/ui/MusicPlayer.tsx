@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Play, Pause, SkipBack, SkipForward } from "lucide-react";
-import { TRACKS, TRACK_ORDER, type TrackKey } from "@/config/music";
+import { credits, TRACK_ORDER, type TrackKey } from "@/config/music";
 import { EASE_OUT } from "@/lib/motion";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import styles from "./music.module.css";
@@ -11,7 +11,6 @@ import styles from "./music.module.css";
 export type MusicPlayerProps = {
   playing: boolean;
   trackKey: TrackKey;
-  /** Percent, 0–100. */
   progress: number;
   remaining: number;
   duration: number;
@@ -37,17 +36,11 @@ function fmtTime(s: number) {
   return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
 }
 
-function credits(key: TrackKey) {
-  const [artist, ...song] = TRACKS[key].title.split(" - ");
-  return { artist, song: song.join(" - ") };
-}
-
 function SeekLine({ progress, remaining, duration, seek }: Pick<MusicPlayerProps, "progress" | "remaining" | "duration" | "seek">) {
   const lineRef = useRef<HTMLDivElement>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const scrubbing = useRef(false);
 
-  // Hold the released position until the audio catches up with it.
   useEffect(() => {
     if (scrub === null || scrubbing.current) return;
     if (Math.abs(progress / 100 - scrub) < 0.015) {
@@ -114,29 +107,6 @@ function SeekLine({ progress, remaining, duration, seek }: Pick<MusicPlayerProps
   );
 }
 
-/** Only a page that moves under the line needs to fade there; one that fits is left alone. */
-function usePageScrolls(paused: boolean) {
-  const [scrolls, setScrolls] = useState(false);
-  useEffect(() => {
-    // The open sheet locks the page, which then measures as if it never scrolled.
-    if (paused) return;
-    const measure = () => setScrolls(document.documentElement.scrollHeight > window.innerHeight + 1);
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    window.addEventListener("resize", measure);
-    measure();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [paused]);
-  return scrolls;
-}
-
-/**
- * Closed, it is one line beside the terminal's button: the icon plays and
- * pauses, the song's name opens the panel, and its underline is the progress.
- */
 export default function MusicPlayer({
   playing, trackKey, progress, remaining, duration, shuffle, loop,
   togglePlay, switchTrack, onSelectTrack, onToggleShuffle, onToggleLoop, onClose, seek,
@@ -144,7 +114,6 @@ export default function MusicPlayer({
 }: MusicPlayerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { artist, song } = credits(trackKey);
-  const scrolls = usePageScrolls(expanded);
   useScrollLock(isMobile && expanded);
 
   useEffect(() => {
@@ -185,8 +154,6 @@ export default function MusicPlayer({
           />
         )}
       </AnimatePresence>
-
-      {!expanded && scrolls && <div className={styles.falloff} aria-hidden="true" />}
 
       <div ref={rootRef} data-mobile={isMobile || undefined} className={styles.player}>
         <AnimatePresence>
@@ -252,21 +219,6 @@ export default function MusicPlayer({
             </motion.section>
           )}
         </AnimatePresence>
-
-        {!expanded && (
-          <div className={styles.line} data-player-line="">
-            <button type="button" className={`jd-pressable ${styles.toggle}`} onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
-              {playing
-                ? <Pause size={14} strokeWidth={0} fill="currentColor" />
-                : <Play size={14} strokeWidth={0} fill="currentColor" />}
-            </button>
-            <button type="button" className={styles.name} onClick={() => onExpandedChange(true)} aria-label={`Open player: ${song} by ${artist}`}>
-              <span style={{ "--played": Number.isFinite(progress) ? progress / 100 : 0 } as React.CSSProperties}>
-                {song} <i>{artist}</i>
-              </span>
-            </button>
-          </div>
-        )}
       </div>
     </>
   );
