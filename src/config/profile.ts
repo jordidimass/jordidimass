@@ -5,6 +5,7 @@ export interface Link {
 
 export interface ProfileData {
   name: string;
+  meeting: string;
   avatar: string;
   links: Link[];
   socials: Link[];
@@ -12,6 +13,7 @@ export interface ProfileData {
 
 export const profileData: ProfileData = {
   name: "Jordi Dimas",
+  meeting: "https://cal.com/jordidimass",
   avatar: "/avatar.webp",
   links: [
     { title: "occasional photographer", href: "https://unsplash.com/@jordidimass" },

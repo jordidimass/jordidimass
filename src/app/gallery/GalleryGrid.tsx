@@ -8,12 +8,12 @@ function label(key: string): string {
 }
 
 const GRID_MAX_WIDTH = 1280;
-const GRID_SIZES = "(max-width: 640px) calc(100vw - 4rem), (max-width: 1024px) 50vw, 33vw";
+const GRID_SIZES = "(max-width: 640px) calc(100vw - 3rem), (max-width: 1024px) 50vw, 33vw";
 
 export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
   const first = images[0];
   if (first) {
-    const source = pictureSources(first, GRID_MAX_WIDTH);
+    const source = pictureSources(first, GRID_MAX_WIDTH, true);
     preload(source.src, {
       as: "image",
       imageSrcSet: source.srcSet,
@@ -39,7 +39,7 @@ export default function GalleryGrid({ images }: { images: GalleryImage[] }) {
     >
       {images.map((img, index) => {
         const lcp = index === 0;
-        const source = pictureSources(img, GRID_MAX_WIDTH);
+        const source = pictureSources(img, GRID_MAX_WIDTH, lcp);
         return (
           <div
             key={img.key}

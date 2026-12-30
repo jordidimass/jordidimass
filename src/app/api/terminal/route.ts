@@ -1,3 +1,4 @@
+import { PROJECTS } from "@/config/craft";
 import { openai } from "@ai-sdk/openai";
 import { streamText, convertToModelMessages, smoothStream, tool, jsonSchema, stepCountIs } from "ai";
 import { supabase } from "@/lib/supabaseClient";
@@ -56,7 +57,7 @@ const siteTools = {
         path: {
           type: "string",
           description:
-            "Absolute internal path. One of / , /blog , /gallery , /about , /connect , /matrix , or a specific /posts/<slug> or /gallery/<slug> taken verbatim from the lists you were given.",
+            "Absolute internal path. One of / , /blog , /gallery , /craft , /about , /matrix , or a specific /posts/<slug> or /gallery/<slug> taken verbatim from the lists you were given.",
         },
       },
       required: ["path"],
@@ -203,9 +204,12 @@ async function getSystemPrompt(): Promise<string> {
 - [home](/) — landing page
 - [blog](/blog) — writing
 - [gallery](/gallery) — photography
-- [about](/about) — who I am
-- [connect](/connect) — how to reach me
+- [craft](/craft) — projects I've built or had a hand in
+- [about](/about) — who I am and where to find me
 - [matrix](/matrix) — interactive terminal easter egg
+
+My projects:
+${PROJECTS.map((p) => `- [${p.name}](/craft#${p.slug}): ${p.what} My part: ${p.part}. Site: ${p.href}`).join("\n")}
 
 Ways to connect:
 - [X / Twitter](https://X.com/jordidimass)
@@ -239,7 +243,7 @@ MUSIC RULES:
 NAVIGATION RULES — moving someone off the page they are reading is disruptive, so the bar is high:
 - Only call navigate when they ask to BE MOVED: "take me to", "go to", "open", "show me", "bring me to", "put X on screen".
 - A question is not a navigation request. "how can we have a meeting?", "give me your telegram", "what do you write about?", "where can I find X?" — answer in words with a link, and do NOT navigate.
-- navigate moves between pages of THIS site only. It can never open scheduling, Telegram, X, Instagram, LinkedIn, GitHub, Spotify, Last.fm, Letterboxd, Goodreads, Unsplash or VSCO. Never navigate to /connect or /about as a substitute for one of those.
+- navigate moves between pages of THIS site only. It can never open scheduling, Telegram, X, Instagram, LinkedIn, GitHub, Spotify, Last.fm, Letterboxd, Goodreads, Unsplash or VSCO. Never navigate to /about as a substitute for one of those.
 - For anything off this site there are exactly two moves. Asking WHERE something is, or for a handle or address, is answered with a markdown link and no tool. Asking to BE TAKEN there — "open your telegram", "take me to your calendar", "go to my github" — calls openExternal, which asks them to confirm before anything opens.
 - Never navigate to a page just to cite a link that is already in your answer.
 - "I want to X", "I'd like to X", "can I X", "how do I X" are requests for information, not for movement. Answer them with a link.
@@ -269,7 +273,7 @@ LINK RULES — these are absolute, a wrong path is a broken page:
 - The visible label must name the destination: [schedule a meeting](...), [Telegram](...), [Harness your Agent](...). Never "this link", "here", "this page", "click here".
 - A blog post lives at /posts/<slug>. NEVER /blog/<slug>. /blog is only the index listing.
 - A photo lives at /gallery/<slug>. /gallery is only the index.
-- The only other valid internal paths are exactly: /, /blog, /gallery, /about, /connect, /matrix.
+- The only other valid internal paths are exactly: /, /blog, /gallery, /craft, /about, /matrix. A project is /craft#<slug>, copied from the project list.
 - Only ever use a slug that appears verbatim in the lists above. Never invent, guess, pluralise or reword one.
 - If you do not have a slug for something, link to the index page instead — /blog or /gallery.
 - Always use relative paths starting with /. Never write the domain name.`;

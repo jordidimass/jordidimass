@@ -41,14 +41,15 @@ export default async function GalleryPage() {
   if (GALLERY_WORKER_URL) preconnect(GALLERY_WORKER_URL);
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-brand-bg text-brand-text py-8 px-8">
-      <div className="mx-auto max-w-8xl space-y-16">
+    <div className="jd-page jd-page-photos min-h-dvh">
+      <h1 className="jd-display jd-page-title jd-focus">gallery</h1>
+      <div>
         {images.length > 0 ? (
           <GalleryClient images={images}>
             <GalleryGrid images={images} />
           </GalleryClient>
         ) : (
-          <p className="font-light tracking-widest text-brand-muted">no images yet</p>
+          <p className="text-brand-muted">no images yet</p>
         )}
       </div>
     </div>

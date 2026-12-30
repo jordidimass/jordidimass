@@ -11,25 +11,32 @@ function snapWidth(requested: number): number {
   return GALLERY_WIDTHS[GALLERY_WIDTHS.length - 1];
 }
 
-const SRCSET_WIDTHS = [256, 384, 640, 828, 1280, 1920, 2560, 3200] as const;
+/** Served by src/app/photo/[width]/[key]/route.ts. */
+const OWN_ORIGIN = "/photo";
 
-export function variantUrl(key: string, width: number, version?: string, cap?: number): string {
-  const snapped = snapWidth(cap ? Math.min(width, cap) : width);
+export function variantUrl(key: string, width: number, version?: string, base = `${GALLERY_WORKER_URL}/v`): string {
+  const snapped = snapWidth(width);
   const suffix = version ? `?v=${version}` : "";
-  return `${GALLERY_WORKER_URL}/v/${snapped}/${encodeURIComponent(key)}${suffix}`;
+  return `${base}/${snapped}/${encodeURIComponent(key)}${suffix}`;
 }
 
+/**
+ * `first` is for the photograph a page opens on: it comes through this site's
+ * own origin, so it doesn't wait for a second connection to be set up.
+ */
 export function pictureSources(
   img: { key: string; url: string; widths?: number[]; version?: string },
-  cap?: number,
+  cap: number = Infinity,
+  first = false,
 ) {
   if (!GALLERY_WORKER_URL || (img.widths?.length ?? 0) === 0) {
     return { src: img.url, srcSet: undefined as string | undefined };
   }
-  const srcSet = SRCSET_WIDTHS.map(
-    (width) => `${variantUrl(img.key, width, img.version, cap)} ${width}w`,
-  ).join(", ");
-  const src = variantUrl(img.key, cap ? Math.min(640, cap) : 1280, img.version, cap);
+  const at = (width: number) => variantUrl(img.key, width, img.version, first ? OWN_ORIGIN : undefined);
+  const srcSet = GALLERY_WIDTHS.filter((width) => width <= cap)
+    .map((width) => `${at(width)} ${width}w`)
+    .join(", ");
+  const src = at(cap === Infinity ? 1280 : 640);
   return { src, srcSet };
 }
 

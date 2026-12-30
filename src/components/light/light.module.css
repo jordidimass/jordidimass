@@ -1,0 +1,35 @@
+.light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.light[data-light="live"] .canvas {
+  opacity: 1;
+  transition: opacity 500ms var(--ease-out);
+}
+
+/* The frame for machines that can't run the shader: same place, painted once. */
+.still {
+  position: absolute;
+  top: -70vmax;
+  left: -70vmax;
+  width: 140vmax;
+  height: 140vmax;
+  opacity: 0;
+  background:
+    radial-gradient(closest-side, #ffe6bd 0, #ff5a1f 5%, rgb(255 90 31 / 0.55) 11%, transparent 24%),
+    radial-gradient(12vmax 15vmax at 49% 64%, #0b0c10 0, rgb(31 63 143 / 0.85) 45%, rgb(92 56 117 / 0.3) 75%, transparent 100%),
+    radial-gradient(closest-side, rgb(255 184 97 / 0.75) 0, rgb(255 184 97 / 0.28) 30%, transparent 58%);
+}
+.light[data-light="still"] .still {
+  opacity: 1;
+  transition: opacity 900ms var(--ease-out);
+}

@@ -133,8 +133,8 @@ const NAV_ITEMS = [
   { label: "Home", href: "/", keywords: ["home", "landing", "start"] },
   { label: "Blog", href: "/blog", keywords: ["blog", "posts", "writing"] },
   { label: "Gallery", href: "/gallery", keywords: ["gallery", "photos", "photography"] },
-  { label: "About", href: "/about", keywords: ["about", "bio", "me", "skills"] },
-  { label: "Connect", href: "/connect", keywords: ["connect", "contact", "social"] },
+  { label: "Craft", href: "/craft", keywords: ["craft", "projects", "work", "portfolio"] },
+  { label: "About", href: "/about", keywords: ["about", "bio", "me", "skills", "connect", "contact", "social"] },
 ];
 
 // ── Music ────────────────────────────────────────────────────────────────────

@@ -3,7 +3,6 @@ import TableOfContents from './blog/TableOfContents';
 import MobileToc from './blog/MobileToc';
 import ReadingProgressBar from './blog/ReadingProgressBar';
 import BackToTop from './blog/BackToTop';
-import ArticleReveal from './blog/ArticleReveal';
 
 export interface PostMetadata {
   title: string;
@@ -18,25 +17,25 @@ export interface BlogPostDisplayProps {
 export default async function BlogPostDisplay({ metadata, content }: BlogPostDisplayProps) {
   const { content: rendered, headings } = await renderPostMarkdown(content);
   const formattedDate = new Intl.DateTimeFormat('en-US', {
-    year: 'numeric', month: 'long', day: 'numeric',
-  }).format(new Date(metadata.date));
+    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC',
+  }).format(new Date(metadata.date)).toLowerCase();
   const hasToc = headings.length > 1;
 
   return (
     <>
       <ReadingProgressBar />
-      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 px-5 py-8 lg:grid-cols-[minmax(0,70ch)_220px]">
+      <div className="jd-post mx-auto grid max-w-5xl grid-cols-1 gap-10 px-6 pb-24 pt-10 lg:max-w-none lg:grid-cols-[minmax(0,68ch)_220px] lg:justify-between lg:px-[var(--edge)]">
+        <header className="lg:col-span-2">
+          <h1 className="jd-display jd-focus max-w-[12em] text-balance text-[clamp(3rem,8.4vw,8.5rem)]">{metadata.title}</h1>
+          <p className="mt-6 text-[15px] text-brand-muted">{formattedDate}</p>
+        </header>
         <article className="min-w-0">
-          <header className="mb-6">
-            <h1 className="font-serif text-4xl font-light tracking-widest text-brand-accent">{metadata.title}</h1>
-            <p className="mt-1 text-sm italic text-gray-400">{formattedDate}</p>
-          </header>
           {hasToc && (
             <div className="mb-6">
               <MobileToc headings={headings} />
             </div>
           )}
-          <ArticleReveal>{rendered}</ArticleReveal>
+          <div className="jd-rise">{rendered}</div>
         </article>
         {hasToc && <TableOfContents headings={headings} />}
       </div>

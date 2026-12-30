@@ -18,6 +18,7 @@ import { parseInlineLinks } from "./TerminalMarkdown";
 import { C, MONO } from "./vesper";
 import { profileData } from "@/config/profile";
 import { useMotionContext } from "@/components/MotionProvider";
+import { currentEdition, setEdition } from "@/lib/edition";
 import { isInternalRoute } from "@/lib/siteRoutes";
 import { slugFromKey } from "@/lib/gallery";
 import { execute, completionsFor, lookup, signature, type CommandContext, type OutputLine } from "@/lib/commands";
@@ -772,6 +773,7 @@ export default function FloatingTerminal() {
       playing: () => playing,
     },
     motion: { enabled: () => motionEnabled, toggle: toggleMotion },
+    edition: { current: currentEdition, set: setEdition },
     photoSlugs: () => photoSlugsRef.current,
     postSlugs: () => postsRef.current,
   }), [router, playing, musicStarted, playTrack, switchTrack, togglePlay, ensureAudioSrc, motionEnabled, toggleMotion, sendMessage]);
@@ -780,7 +782,7 @@ export default function FloatingTerminal() {
     siteOpsRef.current = {
       navigate: (path) => {
         const safe = safeInternalPath(path);
-        if (!safe) return `refused: "${path}" is not a real page on this site. valid: / /blog /gallery /about /connect /matrix /posts/<slug> /gallery/<slug>`;
+        if (!safe) return `refused: "${path}" is not a real page on this site. valid: / /blog /gallery /craft /about /matrix /posts/<slug> /gallery/<slug>`;
         router.push(safe);
         return `navigated to ${safe}`;
       },

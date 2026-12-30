@@ -1,5 +1,5 @@
 const INTERNAL_ROUTES =
-  /^\/(?:|blog|gallery|about|connect|matrix|posts\/[a-z0-9-]+|gallery\/[a-z0-9-]+)$/;
+  /^\/(?:|blog|gallery|about|craft|matrix|posts\/[a-z0-9-]+|gallery\/[a-z0-9-]+)$/;
 
 export function isInternalRoute(href: string): boolean {
   if (!href.startsWith("/") || href.startsWith("//")) return false;

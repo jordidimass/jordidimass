@@ -89,9 +89,12 @@ check('galaxy stops rendering while the tab is hidden', () => {
 });
 
 check('homepage text is not gated behind WebGL readiness', () => {
-  const s = read('src/app/page.tsx');
-  if (s.includes('onReady')) return 'page.tsx still waits on onReady';
-  if (/animate={ready/.test(s)) return 'page.tsx still gates its animation on a ready flag';
+  const page = read('src/app/page.tsx');
+  const s = read('src/components/home/SpectralHome.tsx');
+  if (!page.includes('<SpectralHome')) return 'page.tsx does not render the spectral home';
+  if (/^\s*['"]use client['"]/m.test(page + s)) return 'homepage text is no longer server rendered';
+  if (s.includes('onReady')) return 'the home still waits on onReady';
+  if (/animate={ready/.test(s)) return 'the home still gates its animation on a ready flag';
   if (!s.includes('<h1')) return 'homepage h1 missing';
   return null;
 });
