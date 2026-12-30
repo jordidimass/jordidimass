@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from "motion/react";
 import { isTextUIPart, isStaticToolUIPart, getToolName, type UIMessage, type ToolUIPart } from "ai";
 import { EASE_OUT } from "@/lib/motion";
 import { TerminalMarkdown } from "./TerminalMarkdown";
-import { C } from "./vesper";
+import { useEdition } from "@/hooks/useEdition";
+import { C, CARD, GUTTER, PILL, TEXT } from "./vesper";
 import { ArrowDown, Check, Copy, RotateCcw, Square } from "lucide-react";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -20,6 +21,13 @@ const SUGGESTIONS = [
 const textOf = (m: UIMessage) =>
   m.parts.filter(isTextUIPart).map((p) => p.text).join("");
 
+export function isWaiting(m: UIMessage | undefined): boolean {
+  const end = m?.parts.filter((p) => isStaticToolUIPart(p) || (isTextUIPart(p) && p.text)).at(-1);
+  if (!end) return true;
+  if (!isStaticToolUIPart(end)) return false;
+  return end.state === "output-available" || end.state === "output-error" || end.state === "output-denied";
+}
+
 const toolsOf = (m: UIMessage) => m.parts.filter(isStaticToolUIPart);
 
 /** One legible line per tool call, from the argument that matters. */
@@ -30,6 +38,7 @@ function describeTool(part: ToolUIPart): string {
   if (name === "readPost") return `read ${input.slug ?? "post"}`;
   if (name === "nowPlaying") return "checking last.fm";
   if (name === "topMusic") return `top ${input.kind ?? "artists"}`;
+  if (name === "readPage") return "reading this page";
   if (name === "runCommand") return String(input.command ?? "command");
   if (name === "searchPosts") return `search "${input.query ?? ""}"`;
   if (name === "openExternal") return `open ${input.label ?? input.url ?? "link"}`;
@@ -83,12 +92,8 @@ function PostHitsCard({
       transition={{ duration: 0.22, ease: EASE_OUT }}
       className="flex flex-col gap-2"
       style={{
-        marginLeft: 12,
-        marginTop: 2,
+        ...CARD,
         padding: "8px 10px 10px",
-        border: `1px solid ${C.border}`,
-        borderRadius: 12,
-        background: C.bg,
       }}
     >
       <span style={{ fontSize: 10, color: C.accent, letterSpacing: "0.08em" }}>
@@ -104,7 +109,7 @@ function PostHitsCard({
         >
           <a
             href={hit.url}
-            style={{ fontSize: 12, color: C.text, textDecoration: "none" }}
+            style={{ fontSize: TEXT, color: C.text, textDecoration: "none" }}
             className="hover:underline"
           >
             {hit.headingText}
@@ -118,9 +123,8 @@ function PostHitsCard({
                 marginTop: 3,
                 fontSize: 10,
                 color: C.muted,
-                border: `1px solid ${C.border}`,
-                borderRadius: 999,
-                padding: "3px 9px",
+                ...PILL,
+                padding: "3px var(--term-pill-pad, 9px)",
                 minHeight: 26,
               }}
             >
@@ -150,12 +154,8 @@ function ApprovalRow({
       transition={{ duration: 0.22, ease: EASE_OUT }}
       className="flex flex-col gap-2"
       style={{
-        marginLeft: 12,
-        marginTop: 2,
+        ...CARD,
         padding: "8px 10px",
-        border: `1px solid ${C.dim}`,
-        borderRadius: 12,
-        background: C.bg,
       }}
     >
       <span style={{ fontSize: 11, color: C.text }}>
@@ -167,13 +167,13 @@ function ApprovalRow({
           {approval?.approved ? "opened" : "left it closed"}
         </span>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex gap-4">
           <button
             onClick={() => approval && onRespond?.(approval.id, true)}
             className="jd-pressable"
             style={{
-              fontSize: 11, color: C.accent, border: `1px solid ${C.accent}`,
-              borderRadius: 999, padding: "0 14px", minHeight: 34,
+              ...PILL, borderColor: C.accent, fontSize: 11, color: C.accent,
+              padding: "0 var(--term-pill-pad, 14px)", minHeight: 34,
             }}
           >
             open
@@ -182,8 +182,8 @@ function ApprovalRow({
             onClick={() => approval && onRespond?.(approval.id, false)}
             className="jd-pressable"
             style={{
-              fontSize: 11, color: C.muted, border: `1px solid ${C.border}`,
-              borderRadius: 999, padding: "0 14px", minHeight: 34,
+              ...PILL, fontSize: 11, color: C.muted,
+              padding: "0 var(--term-pill-pad, 14px)", minHeight: 34,
             }}
           >
             not now
@@ -222,12 +222,8 @@ function TopMusicCard({ data, motionEnabled }: { data: TopMusic; motionEnabled: 
       transition={{ duration: 0.22, ease: EASE_OUT }}
       className="flex flex-col"
       style={{
-        marginLeft: 12,
-        marginTop: 2,
+        ...CARD,
         padding: "8px 10px 10px",
-        border: `1px solid ${C.border}`,
-        borderRadius: 12,
-        background: C.bg,
       }}
     >
       <span style={{ fontSize: 10, color: C.accent, letterSpacing: "0.08em", marginBottom: 6 }}>
@@ -243,7 +239,7 @@ function TopMusicCard({ data, motionEnabled }: { data: TopMusic; motionEnabled: 
           style={{ paddingTop: i === 0 ? 0 : 4 }}
         >
           <span style={{ fontSize: 10, color: C.muted, width: 12, flexShrink: 0 }}>{i + 1}</span>
-          <span className="truncate min-w-0" style={{ fontSize: 12, color: C.text, flex: 1 }}>
+          <span className="truncate min-w-0" style={{ fontSize: TEXT, color: C.text, flex: 1 }}>
             {entry.url ? (
               <a
                 href={entry.url}
@@ -304,12 +300,8 @@ function ScrobbleCard({ data, motionEnabled }: { data: Scrobble; motionEnabled: 
       transition={{ duration: 0.22, ease: EASE_OUT }}
       className="flex items-center gap-3"
       style={{
-        marginLeft: 12,
-        marginTop: 2,
+        ...CARD,
         padding: 8,
-        border: `1px solid ${C.border}`,
-        borderRadius: 12,
-        background: C.bg,
       }}
     >
       {data.image ? (
@@ -343,7 +335,7 @@ function ScrobbleCard({ data, motionEnabled }: { data: Scrobble; motionEnabled: 
             {live ? "scrobbling now" : data.playedAt ? `last played · ${agoLabel(data.playedAt)}` : "last played"}
           </span>
         </div>
-        <span className="truncate" style={{ fontSize: 12, color: C.text }}>
+        <span className="truncate" style={{ fontSize: TEXT, color: C.text }}>
           {data.url ? (
             <a
               href={data.url}
@@ -375,20 +367,46 @@ function ToolStep({
 }) {
   const pending = part.state === "input-streaming" || part.state === "input-available";
   const failed = part.state === "output-error";
-  const frame = useSpinner(pending, motionEnabled);
+  const legacy = useEdition() === "legacy";
+  const frame = useSpinner(pending && legacy, motionEnabled);
+  if (pending && !legacy) return <Working label={describeTool(part)} motionEnabled={motionEnabled} />;
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.14, ease: EASE_OUT }}
       className="flex items-center gap-2 leading-5"
-      style={{ fontSize: 11, paddingLeft: 12, color: C.muted }}
+      style={{ fontSize: 11, paddingLeft: GUTTER, color: C.muted }}
     >
       <span style={{ color: failed ? C.muted : C.accent, width: 10, flexShrink: 0 }} aria-hidden>
         {pending ? frame : failed ? "×" : "✓"}
       </span>
       <span className={pending ? "jd-ask-shimmer" : undefined}>{describeTool(part)}</span>
     </motion.div>
+  );
+}
+
+function Working({ label, motionEnabled }: { label: string; motionEnabled: boolean }) {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setFrame((f) => (f + 1) % SPINNER.length), motionEnabled ? 90 : 260);
+    return () => clearInterval(id);
+  }, [motionEnabled]);
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="flex gap-2 leading-5" style={{ fontSize: TEXT }}>
+      <span aria-hidden style={{ color: C.accent, width: 10, flexShrink: 0 }}>{SPINNER[frame]}</span>
+      <span className="jd-think" role="status" aria-label={label}>
+        {[...label].map((letter, i) => (
+          <span key={i} aria-hidden style={{ "--i": i } as React.CSSProperties}>{letter}</span>
+        ))}
+      </span>
+      {seconds > 1 && <span aria-hidden style={{ color: C.muted, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{seconds}s</span>}
+    </div>
   );
 }
 
@@ -430,7 +448,7 @@ function EmptyState({
         animate={{ opacity: 1 }}
         transition={{ duration: 0.22, ease: EASE_OUT }}
         className="leading-5"
-        style={{ fontSize: 12, color: C.muted }}
+        style={{ fontSize: TEXT, color: C.muted }}
       >
         ask me anything, or tell me where to go — i can move you around the
         site, put music on and change how it behaves.
@@ -447,9 +465,8 @@ function EmptyState({
             style={{
               fontSize: 11,
               color: C.muted,
-              border: `1px solid ${C.border}`,
-              borderRadius: 999,
-              padding: "3px 10px",
+              ...PILL,
+              padding: "3px var(--term-pill-pad, 10px)",
               transition: "color 150ms var(--ease-out), border-color 150ms var(--ease-out)",
             }}
             onMouseEnter={(e) => {
@@ -470,6 +487,21 @@ function EmptyState({
 }
 
 function UserTurn({ text, motionEnabled }: { text: string; motionEnabled: boolean }) {
+  const legacy = useEdition() === "legacy";
+  if (!legacy) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: motionEnabled ? 6 : 0 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: EASE_OUT }}
+        className="flex gap-2.5 leading-5"
+        style={{ marginBottom: -12, fontSize: TEXT, fontWeight: 600, color: C.text }}
+      >
+        <span style={{ color: C.accent, flexShrink: 0 }} aria-hidden>λ</span>
+        <span className="min-w-0 whitespace-pre-wrap" style={{ overflowWrap: "anywhere" }}>{text}</span>
+      </motion.div>
+    );
+  }
   return (
     <motion.div
       initial={{ opacity: 0, y: motionEnabled ? 6 : 0 }}
@@ -483,7 +515,7 @@ function UserTurn({ text, motionEnabled }: { text: string; motionEnabled: boolea
       </span>
       <div
         className="leading-5 whitespace-pre-wrap break-words text-left"
-        style={{ fontSize: 12, color: C.text, background: "#202020", border: `1px solid ${C.border}`, borderRadius: "12px 12px 2px 12px", padding: "8px 12px", maxWidth: "100%", overflowWrap: "anywhere" }}
+        style={{ fontSize: TEXT, color: C.text, background: "#202020", border: `1px solid ${C.border}`, borderRadius: "12px 12px 2px 12px", padding: "8px 12px", maxWidth: "100%", overflowWrap: "anywhere" }}
       >
         {text}
       </div>
@@ -501,8 +533,8 @@ function CopyAnswer({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="jd-pressable inline-flex items-center gap-1.5 self-start rounded px-2 py-1 hover:brightness-125 focus-visible:outline focus-visible:outline-offset-2"
-      style={{ color: C.muted, fontSize: 10, minHeight: 32, marginLeft: 4 }}
+      className="jd-copy jd-pressable inline-flex items-center gap-1.5 self-start rounded px-2 py-1 hover:brightness-125 focus-visible:outline focus-visible:outline-offset-2"
+      style={{ color: C.muted, fontSize: 10, minHeight: 32, marginLeft: "var(--term-copy, 4px)" }}
       onClick={async (event) => {
         event.stopPropagation();
         try {
@@ -521,6 +553,7 @@ function CopyAnswer({ text }: { text: string }) {
 }
 
 function AssistantLabel() {
+  if (useEdition() !== "legacy") return null;
   return (
     <motion.span
       initial={{ opacity: 0 }}
@@ -538,14 +571,16 @@ function AssistantLabel() {
  * here first and AssistantTurn takes it over once the message arrives — the
  * anchor never moves between the two.
  */
-function ThinkingRow({
+export function ThinkingRow({
   motionEnabled,
   withLabel,
 }: {
   motionEnabled: boolean;
   withLabel: boolean;
 }) {
-  const frame = useSpinner(true, motionEnabled);
+  const legacy = useEdition() === "legacy";
+  const frame = useSpinner(legacy, motionEnabled);
+  if (!legacy) return <Working label="thinking" motionEnabled={motionEnabled} />;
   return (
     <motion.div
       key="thinking"
@@ -560,7 +595,7 @@ function ThinkingRow({
       {withLabel ? <AssistantLabel /> : null}
       <div
         className="flex items-center gap-2 leading-5"
-        style={{ fontSize: 12, paddingLeft: 12 }}
+        style={{ fontSize: TEXT, paddingLeft: GUTTER }}
       >
         <span style={{ color: C.accent, width: 10 }} aria-hidden>{frame}</span>
         <span className="jd-ask-shimmer">thinking</span>
@@ -575,7 +610,7 @@ function ThinkingRow({
  * through a short blur so the swap from spinner to text reads as one object
  * changing rather than two objects crossing.
  */
-function AssistantTurn({
+export function AssistantTurn({
   text,
   tools,
   streaming,
@@ -634,7 +669,7 @@ function AssistantTurn({
           }
           animate={{ opacity: 1, filter: "blur(0px)" }}
           transition={{ duration: 0.15, ease: EASE_OUT }}
-          style={{ paddingLeft: 12 }}
+          style={{ paddingLeft: GUTTER }}
         >
           <TerminalMarkdown text={text} trailing={streaming ? <Caret /> : null} />
           {!streaming && <CopyAnswer text={text} />}
@@ -679,8 +714,10 @@ export default function AskSurface({
   // Once a tool step is on screen it is the progress indicator; two spinners
   // running at once reads as two things happening.
   const awaitingApproval = lastTools.some((t) => t.state === "approval-requested");
-  const showThinking =
-    busy && !awaitingApproval && (!lastIsAssistant || (lastText.length === 0 && lastTools.length === 0));
+  const legacy = useEdition() === "legacy";
+  const showThinking = busy && !awaitingApproval && (!lastIsAssistant || (legacy
+    ? lastText.length === 0 && lastTools.length === 0
+    : isWaiting(last)));
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -739,7 +776,7 @@ export default function AskSurface({
       </AnimatePresence>
 
       {status === "error" ? (
-        <div role="alert" className="rounded-lg border p-3 leading-5" style={{ fontSize: 12, color: C.muted, borderColor: C.border }}>
+        <div role="alert" className="rounded-lg border p-3 leading-5" style={{ fontSize: TEXT, color: C.muted, borderColor: C.border }}>
           couldn’t finish that response. you can try again.
           {onRetry && <button type="button" onClick={(event) => { event.stopPropagation(); onRetry(); }} className="jd-pressable flex items-center gap-2 mt-2" style={{ color: C.accent, minHeight: 32 }}><RotateCcw size={12} />try again</button>}
         </div>

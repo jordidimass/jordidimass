@@ -44,8 +44,9 @@ export default function PhotoStage({ images }: { images: GalleryImage[] }) {
   useEffect(() => {
     if (fromBrowser.current) {
       fromBrowser.current = false;
-      latest.current = pathname;
+      latest.current = null;
     } else if (latest.current) {
+      if (latest.current === pathname) latest.current = null;
       return;
     }
     const i = indexFromPath(images, pathname);

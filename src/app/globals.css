@@ -104,7 +104,41 @@
   --color-matrix-rain: #00FF00;
 }
 
+:root {
+  --term-bg: var(--color-brand-bg);
+  --term-link: var(--color-brand-text);
+  --term-glass: color-mix(in srgb, var(--color-brand-bg) 74%, transparent);
+  --term-text: var(--color-brand-text);
+  --term-muted: var(--color-brand-muted);
+  --term-border: color-mix(in srgb, var(--color-hair) 62%, transparent);
+  --term-dim: color-mix(in srgb, var(--color-brand-text) 12%, transparent);
+  --term-size: 13px;
+  --term-gutter: 0px;
+  --term-card: transparent;
+  --term-card-line: 0 0 0 1px;
+  --term-card-radius: 0;
+  --term-pill-line: 0 0 1px;
+  --term-pill-radius: 0;
+  --term-pill-pad: 0px;
+  --term-copy: -8px;
+}
 html[data-edition="legacy"] {
+  --term-bg: #101010;
+  --term-link: var(--color-ember);
+  --term-glass: #101010;
+  --term-text: #f5f5f5;
+  --term-muted: #4c4c4c;
+  --term-border: #1e1e1e;
+  --term-dim: #2a2a2a;
+  --term-size: 12px;
+  --term-gutter: 12px;
+  --term-card: #101010;
+  --term-card-line: 1px;
+  --term-card-radius: 12px;
+  --term-pill-line: 1px;
+  --term-pill-radius: 999px;
+  --term-pill-pad: initial;
+  --term-copy: initial;
   --color-ember: #ff8800;
   --color-hair: rgba(172, 139, 139, 0.45);
   --background: #111010;
@@ -254,11 +288,11 @@ html, body {
 .jd-ask-shimmer {
   background-image: linear-gradient(
     90deg,
-    #4c4c4c 0%,
-    #4c4c4c 35%,
-    #f5f5f5 50%,
-    #4c4c4c 65%,
-    #4c4c4c 100%
+    var(--term-muted) 0%,
+    var(--term-muted) 35%,
+    var(--term-text) 50%,
+    var(--term-muted) 65%,
+    var(--term-muted) 100%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;
@@ -269,7 +303,7 @@ html, body {
 
 [data-motion="off"] .jd-ask-shimmer {
   background-image: none;
-  color: #4c4c4c;
+  color: var(--term-muted);
 }
 
 @keyframes jd-eq {
@@ -280,7 +314,7 @@ html, body {
 .jd-eq-bar {
   width: 2px;
   height: 9px;
-  background: #ff8800;
+  background: var(--color-ember);
   transform-origin: bottom;
   animation: jd-eq 900ms ease-in-out infinite;
 }
@@ -394,6 +428,9 @@ html[data-edition="legacy"] .jd-display {
   justify-content: center;
   width: 44px;
   height: 44px;
+}
+@media (max-width: 768px) {
+  .jd-corner.jd-wide-only { display: none; }
 }
 @media (max-width: 767px) {
   .jd-corner { bottom: calc(30px + env(safe-area-inset-bottom)); }
@@ -617,10 +654,11 @@ html:not([data-edition="legacy"]) .jd-menu { background: color-mix(in srgb, var(
   html:not([data-edition="legacy"]) .jd-nav-frame { padding-inline: 72px 60px; }
 }
 @media (hover: hover) and (pointer: fine) {
-  html:not([data-edition="legacy"]) .jd-nav-link:not([aria-current]):hover .jd-roll > span {
+  html:not([data-edition="legacy"]) :is(.jd-nav-link:not([aria-current]), .jd-roll-link):hover .jd-roll > span {
     transform: translateY(calc(7px - 100%));
     transition-duration: 1000ms;
   }
+  html[data-motion="off"]:not([data-edition="legacy"]) .jd-roll-link:hover .jd-roll > span { transform: none; }
   html[data-motion="off"]:not([data-edition="legacy"]) .jd-nav-link:not([aria-current]):hover .jd-roll > span {
     transform: none;
     text-decoration: underline 1px;
@@ -628,6 +666,7 @@ html:not([data-edition="legacy"]) .jd-menu { background: color-mix(in srgb, var(
   }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  html:not([data-edition="legacy"]) .jd-roll-link:hover .jd-roll > span { transform: none; }
   html:not([data-edition="legacy"]) .jd-nav-link:not([aria-current]):hover .jd-roll > span {
     transform: none;
     text-decoration: underline 1px;
@@ -885,4 +924,48 @@ pre:has(code) {
   body {
     @apply bg-background text-foreground;
   }
+}
+
+html:not([data-edition="legacy"]) .jd-term-link {
+  text-decoration: underline 1px var(--color-hair);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 160ms var(--ease-out);
+}
+html:not([data-edition="legacy"]) .jd-term-row {
+  position: relative;
+  width: fit-content;
+  margin-left: 2ch;
+  scroll-margin: 64px 0 14px;
+  text-align: left;
+  text-decoration-color: transparent;
+  white-space: pre-wrap;
+}
+html:not([data-edition="legacy"]) .jd-term-row[data-picked] { text-decoration-color: var(--color-ember); }
+html:not([data-edition="legacy"]) .jd-term-row[data-picked]::before {
+  content: "❯";
+  position: absolute;
+  left: -2ch;
+  color: var(--color-ember);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-edition="legacy"]) .jd-term-link:hover { opacity: 1; text-decoration-color: var(--color-ember); }
+  html:not([data-edition="legacy"]) .jd-copy { opacity: 0; }
+  html:not([data-edition="legacy"]) :is(article:hover .jd-copy, .jd-copy:focus-visible) { opacity: 1; }
+}
+
+.jd-think { display: inline-block; white-space: pre-wrap; color: var(--term-text); }
+.jd-think > span {
+  display: inline-block;
+  white-space: pre;
+  animation: jd-think 1.6s var(--ease-in-out) calc(var(--i) * 90ms - 1.6s) infinite;
+}
+@keyframes jd-think {
+  0%, 70%, 100% { opacity: 0.35; filter: blur(1.5px); }
+  30% { opacity: 1; filter: blur(0); }
+}
+@keyframes jd-breathe { 50% { opacity: 0.4; } }
+html[data-motion="off"] .jd-think { animation: jd-breathe 2.4s ease-in-out infinite !important; }
+@media (prefers-reduced-motion: reduce) {
+  html .jd-think { animation: jd-breathe 2.4s ease-in-out infinite !important; }
+  html .jd-think > span { animation: none !important; }
 }

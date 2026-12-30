@@ -1,4 +1,5 @@
 import { PROJECTS } from "@/config/craft";
+import { profileData } from "@/config/profile";
 import { openai } from "@ai-sdk/openai";
 import { streamText, convertToModelMessages, smoothStream, tool, jsonSchema, stepCountIs } from "ai";
 import { supabase } from "@/lib/supabaseClient";
@@ -8,9 +9,11 @@ import { TRACKS, TRACK_ORDER } from "@/config/music";
 import { getRecentScrobble, getTopMusic, PERIOD_LABEL, type TopKind, type TopPeriod } from "@/lib/lastfm";
 import { aiCommandCatalog } from "@/lib/commands";
 import { searchPosts } from "@/lib/postSearch";
+import { isInternalRoute } from "@/lib/siteRoutes";
 
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_LENGTH = 2000;
+const MAX_REPLY_LENGTH = 12000;
 
 let cachedPrompt: string | null = null;
 let cacheTime = 0;
@@ -123,9 +126,18 @@ const siteTools = {
         : output.reason,
     }),
   }),
+  readPage: tool({
+    description:
+      "Read the text visible on the page the visitor is looking at right now. Use it whenever they say 'this', 'here', 'this page', 'this post', 'this photo', or ask what is on screen, and whenever the lists you were given do not answer a question about the site.",
+    inputSchema: jsonSchema<Record<string, never>>({
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    }),
+  }),
   runCommand: tool({
     description:
-      `Run one of the terminal's own commands. This is how you operate the site: music, listings, navigation helpers and settings all go through here. Pass the command exactly as a visitor would type it.\n\nAvailable commands:\n${aiCommandCatalog()}\n\nExamples: "play Elliott Smith", "pause", "next", "tracks", "links", "neofetch", "whoami", "posts", "animation", "open gallery".`,
+      `Run one of the terminal's own commands. This is how you operate the site: music, listings, navigation helpers and settings all go through here. Pass the command exactly as a visitor would type it.\n\nAvailable commands:\n${aiCommandCatalog()}\n\nExamples: "play Elliott Smith", "pause", "next", "tracks", "links", "neofetch", "whoami", "posts", "theme dark", "animation off", "shuffle on", "seek 1:30", "photo next", "open gallery".`,
     inputSchema: jsonSchema<{ command: string }>({
       type: "object",
       properties: {
@@ -177,7 +189,7 @@ async function getSystemPrompt(): Promise<string> {
       .from("posts")
       .select("slug, title, date, content")
       .order("date", { ascending: false })
-      .limit(10),
+      .limit(40),
     GALLERY_WORKER_URL
       ? fetch(GALLERY_WORKER_URL).then((r) => r.json()).catch(() => null)
       : Promise.resolve(null),
@@ -208,8 +220,13 @@ async function getSystemPrompt(): Promise<string> {
 - [about](/about) — who I am and where to find me
 - [matrix](/matrix) — interactive terminal easter egg
 
+About me, as written on [about](/about):
+- ${profileData.lead}
+- philosophy: ${profileData.philosophy}
+- toolkit: ${profileData.toolkit.join(", ")}
+
 My projects:
-${PROJECTS.map((p) => `- [${p.name}](/craft#${p.slug}): ${p.what} My role: ${p.role}.${p.href ? ` Site: ${p.href}` : ""}`).join("\n")}
+${PROJECTS.map((p) => `- [${p.name}](/craft#${p.slug}) (${p.kind}): ${p.what} My role: ${p.role}. Made with ${p.made.join(", ")}.${p.href ? ` Site: ${p.href}` : ""}`).join("\n")}
 
 Ways to connect:
 - [X / Twitter](https://X.com/jordidimass)
@@ -232,6 +249,21 @@ Music note: Last.fm is the primary source for music taste and listening history.
 
 The terminal player's playlist, exactly these ${TRACK_ORDER.length} tracks:
 ${TRACK_ORDER.map((k) => `- ${TRACKS[k].title}`).join("\n")}
+
+WHAT YOU CAN DO FOR THE VISITOR — anything they could do by hand on this site:
+- dark or light mode: runCommand "theme dark" or "theme light". "dark mode", "it's too bright", "night mode" all mean this. It has nothing to do with animations.
+- animations: runCommand "animation on" or "animation off".
+- the player: "play", "play <name>", "pause", "next", "prev", "seek 1:30", "seek +15", "seek -15", "shuffle on", "shuffle off", "loop on", "loop off", "player open", "player hide", "player close".
+- photographs: "photo next", "photo prev", "photo random", "photo download". next, prev and download need a photograph open.
+- leaving a page: "back", or navigate.
+- opening one project: navigate to /craft#<slug>.
+- lists on screen: "posts", "projects", "tracks", "links", "pages", "shortcuts", "help". The list prints beneath your reply, so never repeat its contents.
+- the old version of this site: runCommand "legacy on". "take me to the old version", "the previous design", "how it looked before", "legacy" all mean this. Coming back, "the new version", "the current design": runCommand "legacy off". It is a secret: do it when they ask for it, but never mention, suggest or list it yourself, not even when asked what you can do.
+- closing this terminal: "exit". Clearing it is done by the visitor, with /clear.
+- For several requests in one message, make one call for each, then answer once.
+- Always say on or off, dark or light, so the result is what was asked for. If the current state already matches, say so and call nothing.
+- NEVER run a command that is not what they asked for, and never offer a different one as a substitute. If nothing here does it, say in one line that this site cannot do that.
+- Only say something happened if the tool result says it did.
 
 MUSIC RULES:
 - Any band, artist or song name from that list is a music request. "put some Title Fight on", "play Elliott Smith", "some Gomez" — all mean runCommand with "play <name>". They are never page names, never a reason to navigate.
@@ -260,7 +292,10 @@ WORKED EXAMPLES — follow these exactly:
 - "open your latest post" → navigate to the /posts/<slug> of the first post listed above.
 - "what is your latest post about?" → readPost with that slug, then answer in words.
 - "put some Title Fight on" → runCommand, command "play Title Fight".
-- "turn off the animations" → runCommand, command "animation".
+- "turn off the animations" → runCommand, command "animation off".
+- "put the system in dark mode" → runCommand, command "theme dark". Reply: Dark mode is on.
+- "what am i looking at?" → readPage, then answer in words.
+- "make the text bigger" → NO tool call. Reply: I can't change the text size here.
 - "what do you say about feedback loops?" → searchPosts, then answer from the returned section and link to its url.
 - If they decline an openExternal request, accept it in one line and move on. Never call it again for the same link in that turn.
 - "what have you listened to most this week?" → topMusic, kind artists, period 7day. Reply: "Most played this week:" and nothing more.
@@ -285,6 +320,19 @@ If asked something you don't know, say so honestly. Keep answers brief and optim
   return cachedPrompt;
 }
 
+function describeHere(here: unknown): string {
+  const { path, theme, animations, music, edition } = (here ?? {}) as Record<string, unknown>;
+  const facts = [
+    typeof path === "string" && isInternalRoute(path) ? `they are on ${path}` : "",
+    theme === "dark" || theme === "light" ? `${theme} mode is on` : "",
+    animations === "on" || animations === "off" ? `animations are ${animations}` : "",
+    edition === "legacy" ? "they are seeing the old version of the site" : "they are seeing the current version of the site",
+    typeof music === "string" && TRACK_ORDER.some((k) => music.includes(TRACKS[k].title)) && music.length < 160
+      ? `the player: ${music}` : "",
+  ].filter(Boolean);
+  return facts.length ? `\n\nTHE VISITOR'S SCREEN RIGHT NOW: ${facts.join("; ")}. This already includes anything you have just done in this turn, so if you called a tool to get here, report it as done, never as something that was already so.` : "";
+}
+
 export async function POST(req: Request) {
   // Rate limiting
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
@@ -295,9 +343,9 @@ export async function POST(req: Request) {
     });
   }
 
-  const { messages } = await req.json();
+  const { messages: sent, here } = await req.json();
 
-  if (!messages?.length) {
+  if (!Array.isArray(sent) || !sent.length) {
     return new Response(JSON.stringify({ error: "No messages provided" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -305,17 +353,13 @@ export async function POST(req: Request) {
   }
 
   // Input validation
-  if (messages.length > MAX_MESSAGES) {
-    return new Response(JSON.stringify({ error: "Too many messages in conversation." }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  const recent = sent.slice(-MAX_MESSAGES);
+  const messages = recent.slice(Math.max(0, recent.findIndex((m) => m.role === "user")));
 
   for (const msg of messages) {
     const parts = msg.parts ?? [];
     for (const part of parts) {
-      if (part.type === "text" && part.text?.length > MAX_CONTENT_LENGTH) {
+      if (part.type === "text" && part.text?.length > (msg.role === "user" ? MAX_CONTENT_LENGTH : MAX_REPLY_LENGTH)) {
         return new Response(JSON.stringify({ error: "Message content too long." }), {
           status: 400,
           headers: { "Content-Type": "application/json" },
@@ -328,7 +372,7 @@ export async function POST(req: Request) {
   const modelMessages = await convertToModelMessages(messages);
   const result = streamText({
     model: openai("gpt-4.1-mini"),
-    system: await getSystemPrompt(),
+    system: `${await getSystemPrompt()}${describeHere(here)}`,
     messages: modelMessages,
     temperature: 0,
     tools: siteTools,

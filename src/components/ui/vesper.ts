@@ -1,13 +1,33 @@
 // ─── Vesper palette ────────────────────────────────────────────────────────────
 // Shared by every terminal surface (FloatingTerminal, AskSurface, MusicPlayer).
-// Deliberately not the site brand palette — the terminal keeps its own skin.
 export const C = {
-  bg: "#101010",
-  border: "#1e1e1e",
-  text: "#f5f5f5",
-  muted: "#4c4c4c",
-  accent: "#ff8800",
-  dim: "#2a2a2a",
+  bg: "var(--term-bg)",
+  border: "var(--term-border)",
+  text: "var(--term-text)",
+  muted: "var(--term-muted)",
+  accent: "var(--color-ember)",
+  dim: "var(--term-dim)",
+  link: "var(--term-link)",
+} as const;
+
+export const TEXT = "var(--term-size)";
+export const GUTTER = "var(--term-gutter)";
+
+export const CARD = {
+  marginLeft: GUTTER,
+  marginTop: 2,
+  borderStyle: "solid",
+  borderColor: C.border,
+  borderWidth: "var(--term-card-line)",
+  borderRadius: "var(--term-card-radius)",
+  background: "var(--term-card)",
+} as const;
+
+export const PILL = {
+  borderStyle: "solid",
+  borderColor: C.border,
+  borderWidth: "var(--term-pill-line)",
+  borderRadius: "var(--term-pill-radius)",
 } as const;
 
 export const MONO =
